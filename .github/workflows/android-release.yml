@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: 'Release version name (e.g. 1.0.0)'
+        description: 'Release version name (e.g. 1.1.0)'
         required: false
-        default: '1.0.0'
+        default: '1.1.0'
   push:
     branches:
       - main
@@ -78,19 +78,19 @@ jobs:
 
           sdkmanager \
             "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
+            "platforms;android-37" \
+            "build-tools;36.0.0"
 
           (set +o pipefail; yes | sdkmanager --licenses >/dev/null 2>&1 || true)
 
-          test -d "${ANDROID_HOME}/platforms/android-35"
-          test -d "${ANDROID_HOME}/build-tools/35.0.0"
+          test -d "${ANDROID_HOME}/platforms/android-37"
+          test -d "${ANDROID_HOME}/build-tools/36.0.0"
 
-      # 7. Setup Gradle 8.10.2 & ensure wrapper jar is available (Node 24 native)
+      # 7. Setup Gradle 9.6.0 & ensure wrapper jar is available (Node 24 native)
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: '8.10.2'
+          gradle-version: '9.6.0'
 
       # 8. Validate PSK Video Player Web PWA & Native Android structure
       - name: Validate PSK Video Player project & version metadata
@@ -110,7 +110,7 @@ jobs:
           test -f app/src/main/AndroidManifest.xml
 
           if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
-            gradle wrapper --gradle-version 8.10.2
+            gradle wrapper --gradle-version 9.6.0
           fi
 
           chmod +x gradlew
@@ -122,7 +122,7 @@ jobs:
           elif [ -n "${{ github.event.inputs.version_name }}" ]; then
             echo "PSK_VERSION_NAME=${{ github.event.inputs.version_name }}" >> "$GITHUB_ENV"
           else
-            PKG_VER=$(node -e "console.log(JSON.parse(require('fs').readFileSync('package.json','utf8')).version || '1.0.0')")
+            PKG_VER=$(node -e "console.log(JSON.parse(require('fs').readFileSync('package.json','utf8')).version || '1.1.0')")
             echo "PSK_VERSION_NAME=$PKG_VER" >> "$GITHUB_ENV"
           fi
           echo "PSK_BUILD_NUMBER=${{ github.run_number }}" >> "$GITHUB_ENV"
@@ -327,11 +327,13 @@ jobs:
 
           AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)
           test -x "$AAPT2"
-          BADGING=$("$AAPT2" dump badging "$RELEASE_APK" | head -n 5)
+          "$AAPT2" dump badging "$RELEASE_APK" > /tmp/psk-badging.txt
+          BADGING=$(head -n 5 /tmp/psk-badging.txt)
           echo "$BADGING"
-          echo "$BADGING" | grep -q "name='com.psk.videoplayer'"
-          echo "$BADGING" | grep -q "versionName='${PSK_VERSION_NAME}'"
-          echo "$BADGING" | grep -q "versionCode='${PSK_BUILD_NUMBER}'"
+          grep -q "name='com.psk.videoplayer'" /tmp/psk-badging.txt
+          grep -q "versionName='${PSK_VERSION_NAME}'" /tmp/psk-badging.txt
+          grep -q "versionCode='${PSK_BUILD_NUMBER}'" /tmp/psk-badging.txt
+          rm -f /tmp/psk-badging.txt
 
           if [ "${{ steps.keystore.outputs.has_signing }}" = "true" ]; then
             cp "$RELEASE_APK" release-artifacts/PSK-Video-Player-release.apk
@@ -363,6 +365,16 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
+      # 20b. Upload any built APK/AAB on late failure so debug/built artifacts are not lost
+      - name: Upload partial Android Artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: psk-video-player-partial-artifacts-${{ env.PSK_VERSION_NAME || 'unknown' }}
+          path: release-artifacts/
+          retention-days: 14
+          if-no-files-found: ignore
+
       # 21. Upload Kotlin Unit Test & Android Lint Reports
       - name: Upload Unit Test & Lint Reports
         if: always()
@@ -385,14 +397,15 @@ jobs:
             echo "| Property | Value |"
             echo "|---|---|"
             echo "| **App / Package** | \`PSK Video Player\` (\`com.psk.videoplayer\`) |"
-            echo "| **Version** | \`${PSK_VERSION_NAME:-1.0.0}\` (Build \`#${PSK_BUILD_NUMBER:-${{ github.run_number }}}\`) |"
+            echo "| **Version** | \`${PSK_VERSION_NAME:-1.1.0}\` (Build \`#${PSK_BUILD_NUMBER:-${{ github.run_number }}}\`) |"
             echo "| **Commit** | \`${{ github.sha }}\` |"
-            echo "| **Toolchain** | Node 22 · Bun 1.4.5 · Java 21 · Gradle 8.10.2 · Android SDK 35 |"
+            echo "| **Toolchain** | Node 22 · Bun 1.4.5 · Java 21 · Gradle 9.6.0 · Android SDK 37 |"
             echo "| **Web PWA Bundle** | \`${PSK_WEB_DIST_SIZE:-dist/}\` (assets + budget verified) |"
             echo "| **Release Signing** | \`${{ steps.keystore.outputs.has_signing }}\` |"
             echo ""
             if [ -f release-artifacts/SHA256SUMS.txt ]; then
               echo "### Android Artifacts & SHA-256 Checksums"
+              echo "Direct standalone \`.apk\` and \`.aab\` downloads are published under the repository **Releases** tab for signed \`main\`, \`workflow_dispatch\`, and \`v*\` tag runs, and archived as a ZIP under **Actions → Artifacts**."
               echo '```text'
               ls -lh release-artifacts/PSK-Video-Player-* || true
               echo "---"
@@ -408,3 +421,17 @@ jobs:
         with:
           files: release-artifacts/*
           generate_release_notes: true
+          make_latest: 'true'
+
+      # 23b. Publish GitHub Release on signed main/master/workflow_dispatch builds for direct APK & AAB download
+      - name: Publish GitHub Release (direct APK & AAB)
+        if: (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && !startsWith(github.ref, 'refs/tags/v') && steps.keystore.outputs.has_signing == 'true'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ env.PSK_VERSION_NAME }}-build.${{ env.PSK_BUILD_NUMBER }}
+          name: PSK Video Player v${{ env.PSK_VERSION_NAME }} (Build #${{ env.PSK_BUILD_NUMBER }})
+          target_commitish: ${{ github.sha }}
+          files: release-artifacts/*
+          generate_release_notes: true
+          make_latest: 'true'
+          prerelease: false

@@ -6,7 +6,7 @@ set APP_HOME=%DIRNAME%
 set CLASSPATH=%APP_HOME%\gradle\wrapper\gradle-wrapper.jar
 
 if not exist "%CLASSPATH%" (
-  echo ERROR: gradle\wrapper\gradle-wrapper.jar is missing. Open in Android Studio or run: gradle wrapper --gradle-version 8.10.2
+  echo ERROR: gradle\wrapper\gradle-wrapper.jar is missing. Open in Android Studio or run: gradle wrapper --gradle-version 9.6.0
   exit /b 1
 )
 

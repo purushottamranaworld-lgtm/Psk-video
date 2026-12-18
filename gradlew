@@ -10,10 +10,10 @@ CLASSPATH="$APP_HOME/gradle/wrapper/gradle-wrapper.jar"
 if [ ! -f "$CLASSPATH" ]; then
   if command -v gradle >/dev/null 2>&1; then
     echo "gradle-wrapper.jar not found; generating wrapper via local gradle..."
-    gradle wrapper --gradle-version 8.10.2
+    gradle wrapper --gradle-version 9.6.0
   else
     echo "ERROR: gradle/wrapper/gradle-wrapper.jar is missing and system 'gradle' is not installed."
-    echo "Open the project in Android Studio or run 'gradle wrapper --gradle-version 8.10.2' first."
+    echo "Open the project in Android Studio or run 'gradle wrapper --gradle-version 9.6.0' first."
     exit 1
   fi
 fi

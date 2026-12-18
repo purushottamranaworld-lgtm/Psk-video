@@ -213,7 +213,7 @@ describe('Suite 136: Production asset & bundle budget verification scripts', () 
       scripts: Record<string, string>;
     };
     expect(pkg.name).toBe('psk-video-player');
-    expect(pkg.version).toBe('1.0.0');
+    expect(pkg.version).toBe('1.1.0');
     expect(pkg.scripts['verify:assets']).toBe('node scripts/verify-assets.mjs');
     expect(pkg.scripts['verify:budget']).toBe('node scripts/verify-budget.mjs');
     expect(fs.existsSync(path.resolve(process.cwd(), 'scripts/verify-assets.mjs'))).toBe(true);
@@ -222,7 +222,7 @@ describe('Suite 136: Production asset & bundle budget verification scripts', () 
 });
 
 describe('Suite 137: Adapted GitHub Actions Web PWA + Android Signed Release workflow', () => {
-  it('configures Node 22, Bun 1.4.5, Java 21, SDK 35, Gradle 8.10.2, ValidateKey.java, apksigner, jarsigner, and cleanup', () => {
+  it('configures Node 22, Bun 1.4.5, Java 21, SDK 37, build-tools 36.0.0, Gradle 9.6.0, ValidateKey.java, apksigner, jarsigner, and cleanup', () => {
     const yml = fs.readFileSync(
       path.resolve(process.cwd(), '.github/workflows/android-release.yml'),
       'utf8',
@@ -231,7 +231,9 @@ describe('Suite 137: Adapted GitHub Actions Web PWA + Android Signed Release wor
     expect(yml).toContain("bun-version: '1.4.5'");
     expect(yml).toContain("node-version: '22'");
     expect(yml).toContain("java-version: '21'");
-    expect(yml).toContain('platforms;android-35');
+    expect(yml).toContain('platforms;android-37');
+    expect(yml).toContain('build-tools;36.0.0');
+    expect(yml).toContain("gradle-version: '9.6.0'");
     expect(yml).toContain('bun install --frozen-lockfile');
     expect(yml).toContain('npm run verify:assets');
     expect(yml).toContain('npm run verify:budget');
@@ -454,6 +456,63 @@ describe('Suite 144: CI Run #9 lint repair, MediaFlagConverter & PiP regression 
     expect(viteCfg).toMatch(/devOptions:\s*\{\s*enabled:\s*false/);
     const mainTsx = fs.readFileSync(path.join(root, 'src/main.tsx'), 'utf8');
     expect(mainTsx).toContain('import.meta.env.PROD');
+  });
+});
+
+describe('Suite 145: v1.1.0 AGP 9.5.3 built-in Kotlin, API 37 & GitHub Release APK/AAB delivery guards', () => {
+  it('migrates Gradle/AGP/libs cleanly to AGP 9.5.3 built-in Kotlin, Gradle 9.6.0, API 37 & updated dependencies', () => {
+    const root = process.cwd();
+    const toml = fs.readFileSync(path.join(root, 'gradle/libs.versions.toml'), 'utf8');
+    expect(toml).toContain('agp = "9.5.3"');
+    expect(toml).toContain('kotlin = "2.4.21"');
+    expect(toml).toContain('ksp = "2.3.15"');
+    expect(toml).toContain('coreKtx = "1.20.0"');
+    expect(toml).toContain('appcompat = "1.8.0"');
+    expect(toml).toContain('composeBom = "2026.12.00"');
+    expect(toml).toContain('media3 = "1.11.1"');
+    expect(toml).toContain('room = "2.8.5"');
+    expect(toml).toContain('hilt = "2.61"');
+    expect(toml).toContain('hiltExt = "1.4.0"');
+    expect(toml).toContain('kotlinxSerialization = "1.13.0"');
+    expect(toml).toContain('coroutines = "1.11.0"');
+    expect(toml).toContain('androidxTestExt = "1.3.0"');
+    expect(toml).toContain('robolectric = "4.18.1"');
+    expect(toml).not.toContain('kotlin-android =');
+
+    const rootGradle = fs.readFileSync(path.join(root, 'build.gradle.kts'), 'utf8');
+    const appGradle = fs.readFileSync(path.join(root, 'app/build.gradle.kts'), 'utf8');
+    const gradleProps = fs.readFileSync(path.join(root, 'gradle.properties'), 'utf8');
+    expect(rootGradle).not.toContain('kotlin.android');
+    expect(appGradle).not.toContain('kotlin.android');
+    expect(appGradle).not.toContain('kotlinOptions {');
+    expect(appGradle).toContain('compilerOptions {');
+    expect(appGradle).toContain('JvmTarget.JVM_17');
+    expect(appGradle).toContain('compileSdk = 37');
+    expect(appGradle).toContain('targetSdk = 37');
+    expect(appGradle).toContain('"1.1.0"');
+    expect(gradleProps).not.toContain('android.builtInKotlin=false');
+    expect(gradleProps).not.toContain('android.newDsl=false');
+
+    const wrapper = fs.readFileSync(path.join(root, 'gradle/wrapper/gradle-wrapper.properties'), 'utf8');
+    expect(wrapper).toContain('gradle-9.6.0-bin.zip');
+
+    const manifest = fs.readFileSync(path.join(root, 'app/src/main/AndroidManifest.xml'), 'utf8');
+    expect(manifest).toContain('android.permission.ACCESS_LOCAL_NETWORK');
+    expect(manifest).toContain('tools:targetApi="37"');
+  });
+
+  it('prevents aapt2 SIGPIPE and publishes direct APK & AAB GitHub Releases on signed main/dispatch/tag runs', () => {
+    const yml = fs.readFileSync(
+      path.resolve(process.cwd(), '.github/workflows/android-release.yml'),
+      'utf8',
+    );
+    expect(yml).not.toMatch(/dump badging[^\n]*\|\s*head\b/);
+    expect(yml).toContain('> /tmp/psk-badging.txt');
+    expect(yml).toContain('Publish GitHub Release (direct APK & AAB)');
+    expect(yml).toContain('v${{ env.PSK_VERSION_NAME }}-build.${{ env.PSK_BUILD_NUMBER }}');
+    expect(yml).toContain("make_latest: 'true'");
+    expect(yml).toContain('Upload partial Android Artifacts on failure');
+    expect(yml).toContain('Gradle 9.6.0 · Android SDK 37');
   });
 });
 

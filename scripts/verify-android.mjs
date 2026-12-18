@@ -186,6 +186,9 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
     if (!appGradle.includes('abortOnError = true')) {
       failures.push('app/build.gradle.kts must enable lint { abortOnError = true }');
     }
+    if (appGradle.includes('libs.plugins.kotlin.android') || appGradle.includes('org.jetbrains.kotlin.android')) {
+      failures.push('app/build.gradle.kts must not apply kotlin-android plugin with AGP 9 built-in Kotlin');
+    }
   }
 
   const gradlePropsPath = path.join(rootDir, 'gradle.properties');
@@ -201,6 +204,9 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
     }
     if (!gradleProps.includes('kotlin.daemon.jvmargs=')) {
       failures.push('gradle.properties must bound kotlin.daemon.jvmargs to prevent KSP/Kotlin daemon OOM on CI runners');
+    }
+    if (gradleProps.includes('android.builtInKotlin=false') || gradleProps.includes('android.newDsl=false')) {
+      failures.push('gradle.properties must not use legacy AGP opt-outs (android.builtInKotlin=false / android.newDsl=false)');
     }
   }
 
@@ -246,6 +252,9 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
     }
     if (yml.includes('yes | sdkmanager --licenses') && !yml.includes('set +o pipefail')) {
       failures.push('.github/workflows/android-release.yml must guard yes | sdkmanager --licenses with set +o pipefail');
+    }
+    if (/dump badging[^\n]*\|\s*head\b/.test(yml)) {
+      failures.push('.github/workflows/android-release.yml must redirect aapt2 dump badging to a file instead of piping to head (prevents SIGPIPE)');
     }
   }
 
