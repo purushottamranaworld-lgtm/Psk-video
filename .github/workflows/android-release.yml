@@ -251,6 +251,14 @@ jobs:
           ./gradlew testDebugUnitTest --no-daemon
           ./gradlew lintDebug --no-daemon
 
+      # 15b. Print Lint summary directly in CI logs if lint failed
+      - name: Print Android Lint diagnostics on failure
+        if: failure()
+        run: |
+          if [ -f app/build/reports/lint-results-debug.txt ]; then
+            cat app/build/reports/lint-results-debug.txt
+          fi
+
       # 16. Build Debug APK and preserve Debug + test/lint reports prior to clean release
       - name: Build Debug APK & stage CI reports
         run: |
@@ -323,7 +331,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: psk-video-player-test-lint-reports-${{ env.PSK_VERSION_NAME }}
-          path: ci-reports/
+          path: |
+            ci-reports/
+            app/build/reports/
           retention-days: 14
 
       # 22. Write structured Release Summary

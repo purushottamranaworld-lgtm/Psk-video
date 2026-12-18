@@ -109,6 +109,7 @@ android {
         checkReleaseBuilds = true
         htmlReport = true
         xmlReport = true
+        textReport = true
     }
 
     testOptions {

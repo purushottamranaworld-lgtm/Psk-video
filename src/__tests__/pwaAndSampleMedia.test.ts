@@ -286,4 +286,32 @@ describe('Suite 139: Native Kotlin WorkManager & Compose Gesture CI regression g
   });
 });
 
+describe('Suite 140: Android Lint resource & CI diagnostic readiness', () => {
+  it('verifies adaptive icons include monochrome layer and cutout theme is scoped to values-v28', () => {
+    const root = process.cwd();
+    const icon = fs.readFileSync(
+      path.join(root, 'app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml'),
+      'utf8',
+    );
+    const roundIcon = fs.readFileSync(
+      path.join(root, 'app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml'),
+      'utf8',
+    );
+    expect(icon).toContain('<monochrome');
+    expect(roundIcon).toContain('<monochrome');
+
+    const baseTheme = fs.readFileSync(
+      path.join(root, 'app/src/main/res/values/themes.xml'),
+      'utf8',
+    );
+    const v28Theme = fs.readFileSync(
+      path.join(root, 'app/src/main/res/values-v28/themes.xml'),
+      'utf8',
+    );
+    expect(baseTheme).not.toContain('windowLayoutInDisplayCutoutMode');
+    expect(v28Theme).toContain('windowLayoutInDisplayCutoutMode');
+  });
+});
+
+
 
