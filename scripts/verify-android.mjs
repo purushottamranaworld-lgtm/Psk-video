@@ -174,7 +174,7 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
     }
   }
 
-  // 2. Gradle configuration safety checks
+  // 2. Gradle & CI memory safety checks
   const appGradlePath = path.join(rootDir, 'app/build.gradle.kts');
   if (fs.existsSync(appGradlePath)) {
     const appGradle = fs.readFileSync(appGradlePath, 'utf8');
@@ -185,6 +185,22 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
     }
     if (!appGradle.includes('abortOnError = true')) {
       failures.push('app/build.gradle.kts must enable lint { abortOnError = true }');
+    }
+  }
+
+  const gradlePropsPath = path.join(rootDir, 'gradle.properties');
+  if (fs.existsSync(gradlePropsPath)) {
+    const gradleProps = fs.readFileSync(gradlePropsPath, 'utf8');
+    const xmxMatch = gradleProps.match(/org\.gradle\.jvmargs=.*?-Xmx(\d+)([mMgG])/);
+    if (xmxMatch) {
+      const val = Number(xmxMatch[1]);
+      const mb = xmxMatch[2].toLowerCase() === 'g' ? val * 1024 : val;
+      if (mb > 3072) {
+        failures.push(`gradle.properties Gradle -Xmx${xmxMatch[1]}${xmxMatch[2]} exceeds safe CI runner bound (<=3072m)`);
+      }
+    }
+    if (!gradleProps.includes('kotlin.daemon.jvmargs=')) {
+      failures.push('gradle.properties must bound kotlin.daemon.jvmargs to prevent KSP/Kotlin daemon OOM on CI runners');
     }
   }
 
@@ -227,19 +243,29 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
     }
   }
 
-  // 4b. Android strings.xml StringFormatInvalid preflight check
+  // 4b. Android strings.xml StringFormatInvalid & XML escaping preflight check
   const resValuesDirs = fs.existsSync(path.join(rootDir, 'app/src/main/res'))
     ? walkFiles(path.join(rootDir, 'app/src/main/res'), (f) => path.basename(f) === 'strings.xml')
     : [];
   const validFormatSpec = /^%(%|n|([0-9]+\$)?[-#+ 0,(]*([0-9]+)?(\.[0-9]+)?[bBhHsScCdoxXeEfgGaAtT])/;
+  const definedStrings = new Set();
   for (const strFile of resValuesDirs) {
     const xml = fs.readFileSync(strFile, 'utf8');
     for (const match of xml.matchAll(/<string\b([^>]*)>([\s\S]*?)<\/string>/g)) {
       const attrs = match[1];
       const text = match[2];
-      if (/formatted\s*=\s*["']false["']/.test(attrs)) continue;
       const nameMatch = attrs.match(/name\s*=\s*["']([^"']+)["']/);
       const strName = nameMatch ? nameMatch[1] : 'unknown';
+      if (nameMatch) definedStrings.add(strName);
+
+      if (/(?<!\\)'/.test(text) && !text.startsWith('"')) {
+        failures.push(`${rel(strFile)}: string '${strName}' contains unescaped apostrophe (')`);
+      }
+      if (/&(?!amp;|lt;|gt;|quot;|apos;|#\d+;)/.test(text)) {
+        failures.push(`${rel(strFile)}: string '${strName}' contains unescaped ampersand (&)`);
+      }
+
+      if (/formatted\s*=\s*["']false["']/.test(attrs)) continue;
       let idx = 0;
       while (idx < text.length) {
         const pctIdx = text.indexOf('%', idx);
@@ -257,9 +283,21 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
     }
   }
 
-  // 5. AndroidManifest.xml resource reference verification
+  // 5. AndroidManifest.xml & R.* resource reference verification
   const manifestPath = path.join(rootDir, 'app/src/main/AndroidManifest.xml');
   const resDir = path.join(rootDir, 'app/src/main/res');
+  const resourceNamesByFolder = new Map();
+  for (const folder of ['drawable', 'layout', 'xml']) {
+    const folderPath = path.join(resDir, folder);
+    const names = new Set();
+    if (fs.existsSync(folderPath)) {
+      for (const f of fs.readdirSync(folderPath)) {
+        names.add(f.replace(/\.(xml|png|webp|jpg)$/, ''));
+      }
+    }
+    resourceNamesByFolder.set(folder, names);
+  }
+
   if (fs.existsSync(manifestPath)) {
     const manifest = fs.readFileSync(manifestPath, 'utf8');
     for (const match of manifest.matchAll(/@(xml|layout|drawable|mipmap)\/([a-zA-Z0-9_]+)/g)) {
@@ -281,11 +319,38 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
     {dir: path.join(rootDir, 'app/src/androidTest/java'), sourceSet: 'androidTest'},
   ];
 
-  const deprecatedAutoMirroredIcons = [
-    'Icons.Rounded.PlaylistAdd',
-    'Icons.Rounded.VolumeUp',
-    'Icons.Rounded.ArrowBack',
-  ];
+  const deprecatedAutoMirroredIconNames = new Set([
+    'ArrowBack',
+    'ArrowForward',
+    'PlaylistAdd',
+    'PlaylistPlay',
+    'QueueMusic',
+    'VolumeUp',
+    'VolumeDown',
+    'VolumeOff',
+    'Sort',
+    'ViewList',
+    'List',
+    'Help',
+    'KeyboardArrowLeft',
+    'KeyboardArrowRight',
+    'Send',
+    'ExitToApp',
+    'OpenInNew',
+    'NavigateBefore',
+    'NavigateNext',
+    'Redo',
+    'Undo',
+    'Reply',
+    'ReplyAll',
+    'Forward',
+    'Backspace',
+    'NoteAdd',
+    'LibraryBooks',
+    'Subject',
+    'Toc',
+    'WrapText',
+  ]);
 
   let kotlinFileCount = 0;
 
@@ -333,9 +398,9 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
       }
 
       // 6e. Deprecated Compose AutoMirrored icons check
-      for (const badIcon of deprecatedAutoMirroredIcons) {
-        if (src.includes(badIcon)) {
-          failures.push(`${fileRel}: uses deprecated '${badIcon}' instead of AutoMirrored equivalent`);
+      for (const iconMatch of stripped.matchAll(/Icons\.(?:Rounded|Filled|Outlined|TwoTone|Sharp)\.([A-Za-z0-9_]+)/g)) {
+        if (deprecatedAutoMirroredIconNames.has(iconMatch[1])) {
+          failures.push(`${fileRel}: uses deprecated '${iconMatch[0]}' instead of Icons.AutoMirrored equivalent`);
         }
       }
 
@@ -350,6 +415,46 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
         if (/return@detect(?:Tap|Drag|HorizontalDrag|Transform)Gestures/.test(snippet)) {
           failures.push(`${fileRel}: contains prohibited labeled return inside ${fnMatch[0]} handler`);
         }
+      }
+
+      // 6h. Verify R.string / R.drawable / R.layout / R.xml existence (excluding android.R.*)
+      for (const rMatch of stripped.matchAll(/(?<![a-zA-Z0-9_.])R\.(string|drawable|layout|xml)\.([a-zA-Z0-9_]+)/g)) {
+        const [, kind, name] = rMatch;
+        const exists =
+          kind === 'string'
+            ? definedStrings.has(name)
+            : resourceNamesByFolder.get(kind)?.has(name) ?? false;
+        if (!exists) {
+          failures.push(`${fileRel}: references missing R.${kind}.${name}`);
+        }
+      }
+
+      // 6i. Android Lint NewApi, PendingIntent, Receiver, and Compose State safety checks
+      if (sourceSet === 'main') {
+        if (/\b(?:IS_PENDING|RELATIVE_PATH|VOLUME_EXTERNAL_PRIMARY)\b/.test(stripped) && !stripped.includes('Build.VERSION_CODES.Q')) {
+          failures.push(`${fileRel}: uses API 29 MediaStore constants without Build.VERSION_CODES.Q guard`);
+        }
+        if (/\bsetFrameRate\s*\(/.test(stripped) && !stripped.includes('Build.VERSION_CODES.R')) {
+          failures.push(`${fileRel}: calls Surface.setFrameRate without Build.VERSION_CODES.R guard`);
+        }
+        if (/\bsetAutoEnterEnabled\s*\(/.test(stripped) && !stripped.includes('Build.VERSION_CODES.S')) {
+          failures.push(`${fileRel}: calls setAutoEnterEnabled without Build.VERSION_CODES.S guard`);
+        }
+        if (/\bregisterReceiver\s*\(/.test(stripped) && !/(?:ContextCompat\.registerReceiver|RECEIVER_NOT_EXPORTED|RECEIVER_EXPORTED)/.test(stripped)) {
+          failures.push(`${fileRel}: calls registerReceiver without RECEIVER_NOT_EXPORTED / ContextCompat.registerReceiver`);
+        }
+        const srcLines = stripped.split('\n');
+        srcLines.forEach((line, idx) => {
+          if (/PendingIntent\.get(?:Activity|Broadcast|Service|ForegroundService)\b/.test(line)) {
+            const windowSlice = srcLines.slice(idx, Math.min(srcLines.length, idx + 8)).join(' ');
+            if (!/FLAG_IMMUTABLE|FLAG_MUTABLE/.test(windowSlice)) {
+              failures.push(`${fileRel}:${idx + 1}: PendingIntent without FLAG_IMMUTABLE or FLAG_MUTABLE`);
+            }
+          }
+          if (/mutableStateOf\(\s*\d+(?:\.\d+)?[fL]?\s*\)/.test(line)) {
+            failures.push(`${fileRel}:${idx + 1}: uses mutableStateOf on primitive literal (use mutableIntStateOf/mutableFloatStateOf/mutableLongStateOf)`);
+          }
+        });
       }
     }
   }

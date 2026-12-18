@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.VideoLibrary
@@ -38,7 +37,6 @@ import com.psk.videoplayer.MainViewModel
 import com.psk.videoplayer.R
 import com.psk.videoplayer.feature.floating_player.InAppFloatingPlayer
 import com.psk.videoplayer.feature.folders.FoldersScreen
-import com.psk.videoplayer.feature.home.HomeScreen
 import com.psk.videoplayer.feature.online.OnlineScreen
 import com.psk.videoplayer.feature.player.MiniPlayerBar
 import com.psk.videoplayer.feature.player.PlayerActivity
@@ -50,7 +48,6 @@ import com.psk.videoplayer.feature.video_details.VideoDetailsScreen
 import com.psk.videoplayer.feature.videos.VideosScreen
 
 enum class PrimaryTab(val labelRes: Int, val icon: ImageVector) {
-    HOME(R.string.nav_home, Icons.Rounded.Home),
     VIDEOS(R.string.nav_videos, Icons.Rounded.VideoLibrary),
     FOLDERS(R.string.nav_folders, Icons.Rounded.Folder),
     ONLINE(R.string.nav_online, Icons.Rounded.Public),
@@ -74,7 +71,7 @@ fun PskAppShell(
 ) {
     val context = LocalContext.current
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
-    var currentTab by remember { mutableStateOf(PrimaryTab.HOME) }
+    var currentTab by remember { mutableStateOf(PrimaryTab.VIDEOS) }
     var selectedFolderId by remember { mutableStateOf<String?>(null) }
     var overlayScreen by remember { mutableStateOf<AppOverlayScreen>(AppOverlayScreen.None) }
     val isTablet = widthSizeClass != WindowWidthSizeClass.Compact
@@ -163,20 +160,10 @@ fun PskAppShell(
                                 onOpenVideoDetails = { overlayScreen = AppOverlayScreen.VideoDetails(it) }
                             )
                             AppOverlayScreen.None -> when (currentTab) {
-                                PrimaryTab.HOME -> HomeScreen(
-                                    viewModel = viewModel,
-                                    onOpenSearch = { overlayScreen = AppOverlayScreen.Search },
-                                    onOpenSettings = { currentTab = PrimaryTab.SETTINGS },
-                                    onOpenVideoDetails = { overlayScreen = AppOverlayScreen.VideoDetails(it) },
-                                    onOpenFolder = { folderId ->
-                                        selectedFolderId = folderId
-                                        currentTab = PrimaryTab.FOLDERS
-                                    },
-                                    onOpenOnlineTab = { currentTab = PrimaryTab.ONLINE }
-                                )
                                 PrimaryTab.VIDEOS -> VideosScreen(
                                     viewModel = viewModel,
                                     isTablet = isTablet,
+                                    onOpenSearch = { overlayScreen = AppOverlayScreen.Search },
                                     onOpenVideoDetails = { overlayScreen = AppOverlayScreen.VideoDetails(it) },
                                     onOpenPlaylist = { overlayScreen = AppOverlayScreen.PlaylistDetail(it) }
                                 )

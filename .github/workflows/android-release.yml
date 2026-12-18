@@ -291,7 +291,9 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          ./gradlew clean assembleRelease bundleRelease --no-daemon
+          ./gradlew clean --no-daemon
+          ./gradlew assembleRelease --no-daemon
+          ./gradlew bundleRelease --no-daemon
 
       # 17b. Print Release lint/build diagnostics on failure
       - name: Print Android Release diagnostics on failure

@@ -3,7 +3,6 @@
     <string name="brand_tagline">Every frame. Every moment. Your control.</string>
 
     <!-- Bottom navigation -->
-    <string name="nav_home">Home</string>
     <string name="nav_videos">Videos</string>
     <string name="nav_folders">Folders</string>
     <string name="nav_online">Online</string>

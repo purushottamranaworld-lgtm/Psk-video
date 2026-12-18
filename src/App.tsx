@@ -9,7 +9,6 @@ import {
   Film,
   Folder,
   Globe,
-  Home,
   ListVideo,
   Plus,
   Search,
@@ -21,7 +20,6 @@ import {FloatingPlayerWindow} from './components/FloatingPlayerWindow';
 import {FullScreenPlayer} from './components/FullScreenPlayer';
 import {
   FoldersView,
-  HomeView,
   OnlineView,
   SettingsView,
   VideosView,
@@ -121,7 +119,7 @@ function loadInitialState(): PersistedState {
 export default function App() {
   const initial = loadInitialState();
 
-  const [activeTab, setActiveTab] = useState<PrimaryTab>('home');
+  const [activeTab, setActiveTab] = useState<PrimaryTab>('videos');
   const [settings, setSettings] = useState<PlayerSettings>(initial.settings);
   const [videos, setVideos] = useState<VideoItem[]>(initial.videos);
   const [playlists, setPlaylists] = useState<PlaylistItem[]>(initial.playlists);
@@ -556,7 +554,6 @@ export default function App() {
   }
 
   const navItems: {id: PrimaryTab; label: string; icon: React.ComponentType<{className?: string}>}[] = [
-    {id: 'home', label: 'Home', icon: Home},
     {id: 'videos', label: 'Videos', icon: Film},
     {id: 'folders', label: 'Folders', icon: Folder},
     {id: 'online', label: 'Online', icon: Globe},
@@ -596,7 +593,7 @@ export default function App() {
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6">
           <button
             type="button"
-            onClick={() => navigateToTab('home')}
+            onClick={() => navigateToTab('videos')}
             className="text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0"
           >
             PSK Video Player
@@ -659,48 +656,6 @@ export default function App() {
             </div>
           )}
         </div>
-
-        {activeTab === 'home' && (
-          <HomeView
-            videos={videos}
-            playlists={playlists}
-            collections={collections}
-            bookmarks={bookmarks}
-            settings={settings}
-            onPlayVideo={handlePlayVideo}
-            onOpenFiles={() => fileInputRef.current?.click()}
-            onOpenFolder={handlePickFolder}
-            onUpdateSettings={updateSettings}
-            onShowDetails={(v) => setDetailsModalVideoId(v.id)}
-            onToggleFavorite={handleToggleFavorite}
-            onAddToPlaylist={(v) => setPlaylistModalVideoId(v.id)}
-            onAssignSeries={(v) => {
-              setSeriesModalVideoId(v.id);
-              setSeriesTargetId(v.seriesId ?? collections[0]?.id ?? '');
-              setSeasonInput(v.seasonNumber ?? 1);
-              setEpisodeInput(v.episodeNumber ?? 1);
-            }}
-            onTogglePrivate={(v) => {
-              setVideos((prev) =>
-                prev.map((item) => (item.id === v.id ? {...item, isPrivate: !item.isPrivate} : item)),
-              );
-              showNotice(v.isPrivate ? 'Removed from Private Vault' : 'Moved to Private Vault');
-            }}
-            onRenameVideo={(v) => {
-              setRenameModalVideoId(v.id);
-              setRenameDraft(v.title);
-            }}
-            onDeleteVideo={(v) => {
-              setVideos((prev) => prev.filter((item) => item.id !== v.id));
-              if (playingVideoId === v.id) setPlayingVideoId(null);
-              showNotice(`Removed "${v.title}" from library`);
-            }}
-            onDeleteBookmark={(bmId) => {
-              setBookmarks((prev) => prev.filter((b) => b.id !== bmId));
-              showNotice('Bookmark deleted');
-            }}
-          />
-        )}
 
         {activeTab === 'videos' && (
           <VideosView
@@ -941,7 +896,7 @@ export default function App() {
       {/* Mobile Fixed Bottom Navigation (<= 15% mobile height budget) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 left-0 right-0 z-20 grid h-16 grid-cols-5 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#090D16]/95 backdrop-blur-md lg:hidden"
+        className="fixed bottom-0 left-0 right-0 z-20 grid h-16 grid-cols-4 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#090D16]/95 backdrop-blur-md lg:hidden"
       >
         {navItems.map((item) => {
           const Icon = item.icon;

@@ -35,6 +35,8 @@ import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -44,6 +46,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -58,9 +61,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.psk.videoplayer.MainViewModel
+import com.psk.videoplayer.R
 import com.psk.videoplayer.core.common.Formatters
 import com.psk.videoplayer.core.database.entity.CollectionEntity
 import com.psk.videoplayer.core.database.entity.VideoEntity
@@ -88,6 +93,7 @@ private enum class VideosCategory(val label: String) {
 fun VideosScreen(
     viewModel: MainViewModel,
     isTablet: Boolean,
+    onOpenSearch: () -> Unit,
     onOpenVideoDetails: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit
 ) {
@@ -102,6 +108,7 @@ fun VideosScreen(
     val collections by viewModel.collections.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
     val filter by viewModel.filterOptions.collectAsStateWithLifecycle()
+    val scanProgress by viewModel.scanProgress.collectAsStateWithLifecycle()
 
     var selectedCategory by remember { mutableStateOf(VideosCategory.ALL) }
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -190,6 +197,12 @@ fun VideosScreen(
             TopAppBar(
                 title = { Text("Videos") },
                 actions = {
+                    IconButton(onClick = onOpenSearch) {
+                        Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.cd_search))
+                    }
+                    IconButton(onClick = { viewModel.runScan(false) }) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.cd_refresh))
+                    }
                     IconButton(onClick = {
                         val nextMode = when (prefs.viewMode) {
                             LibraryViewMode.GRID -> LibraryViewMode.LIST
@@ -225,6 +238,10 @@ fun VideosScreen(
                     }
                 }
             )
+        }
+
+        if (scanProgress.isScanning) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
 
         LazyRow(

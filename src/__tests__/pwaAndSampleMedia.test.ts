@@ -239,7 +239,9 @@ describe('Suite 137: Adapted GitHub Actions Web PWA + Android Signed Release wor
     expect(yml).toContain('./gradlew testDebugUnitTest --no-daemon');
     expect(yml).toContain('./gradlew lintDebug --no-daemon');
     expect(yml).toContain('./gradlew assembleDebug --no-daemon');
-    expect(yml).toContain('./gradlew clean assembleRelease bundleRelease --no-daemon');
+    expect(yml).toContain('./gradlew clean --no-daemon');
+    expect(yml).toContain('./gradlew assembleRelease --no-daemon');
+    expect(yml).toContain('./gradlew bundleRelease --no-daemon');
     expect(yml).toContain('apksigner');
     expect(yml).toContain('jarsigner -verify');
     expect(yml).toContain('GITHUB_STEP_SUMMARY');

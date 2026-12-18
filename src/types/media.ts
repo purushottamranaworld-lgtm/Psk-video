@@ -1,4 +1,4 @@
-export type PrimaryTab = 'home' | 'videos' | 'folders' | 'online' | 'settings';
+export type PrimaryTab = 'videos' | 'folders' | 'online' | 'settings';
 
 export type HomeSectionId =
   | 'continueWatching'

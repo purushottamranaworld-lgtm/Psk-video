@@ -67,6 +67,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -205,7 +206,7 @@ private fun PlayitMainDrawerContent(
 ) {
     val context = LocalContext.current
     var sliderBrightness by remember(currentWindowBrightness) {
-        mutableStateOf(currentWindowBrightness.coerceIn(0.01f, 1f))
+        mutableFloatStateOf(currentWindowBrightness.coerceIn(0.01f, 1f))
     }
     val scrollState = rememberScrollState()
     val isFavorite = uiExtras.currentVideoEntity?.isFavourite == true

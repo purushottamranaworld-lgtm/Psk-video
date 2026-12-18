@@ -498,13 +498,14 @@ describe('Suite 119: FullScreenPlayer Lock Overlay, Repeat Cycle & Remaining Tim
   });
 });
 
-describe('Suite 120: Full App onboarding dismissal, Global Search Cmd+K & 5-tab navigation', () => {
-  it('dismisses Onboarding Wizard, searches via Global Search, and navigates all 5 destinations', () => {
+describe('Suite 120: Full App onboarding dismissal, Global Search Cmd+K & 4-tab navigation without Home', () => {
+  it('dismisses Onboarding Wizard onto Videos, searches via Global Search, and navigates all 4 destinations', () => {
     render(<App />);
 
-    // Skip First-Launch Onboarding Wizard
+    // Skip First-Launch Onboarding Wizard -> lands directly on Videos
     fireEvent.click(screen.getByRole('button', {name: /Skip setup/i}));
-    expect(screen.getByText('Continue Watching')).toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: /^Home$/i})).toBeNull();
+    expect(screen.getByRole('button', {name: 'All Videos'})).toBeInTheDocument();
 
     // Open Global Search Palette & query across videos/folders/playlists
     fireEvent.click(screen.getByLabelText('Global search library'));
@@ -513,19 +514,21 @@ describe('Suite 120: Full App onboarding dismissal, Global Search Cmd+K & 5-tab 
     expect(screen.getAllByText(/Arctic Aurora/i).length).toBeGreaterThanOrEqual(1);
     fireEvent.click(screen.getByLabelText('Close global search'));
 
-    // Navigate all 5 tabs
+    // Navigate all 4 tabs (Videos, Folders, Online, Settings)
     const nav = screen.getByRole('navigation', {name: 'Primary navigation'});
-    fireEvent.click(nav.querySelector('button:nth-child(2)')!);
-    expect(screen.getByRole('button', {name: 'All Videos'})).toBeInTheDocument();
+    expect(nav.querySelectorAll('button')).toHaveLength(4);
 
-    fireEvent.click(nav.querySelector('button:nth-child(3)')!);
+    fireEvent.click(nav.querySelector('button:nth-child(2)')!);
     expect(screen.getByRole('button', {name: /Scan Device Folder/i})).toBeInTheDocument();
 
-    fireEvent.click(nav.querySelector('button:nth-child(4)')!);
+    fireEvent.click(nav.querySelector('button:nth-child(3)')!);
     expect(screen.getByText(/Open HTTP \/ HTTPS \/ HLS Stream/i)).toBeInTheDocument();
 
-    fireEvent.click(nav.querySelector('button:nth-child(5)')!);
+    fireEvent.click(nav.querySelector('button:nth-child(4)')!);
     expect(screen.getByText(/Settings & Android Companion/i)).toBeInTheDocument();
+
+    fireEvent.click(nav.querySelector('button:nth-child(1)')!);
+    expect(screen.getByRole('button', {name: 'All Videos'})).toBeInTheDocument();
   });
 });
 
