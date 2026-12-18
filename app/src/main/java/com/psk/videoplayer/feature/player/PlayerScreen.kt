@@ -87,7 +87,8 @@ fun PlayerScreen(
     onApplyOrientation: (com.psk.videoplayer.core.datastore.OrientationMode) -> Unit,
     onEnterPip: () -> Boolean,
     onMinimizeToApp: () -> Unit,
-    onBackExit: () -> Unit
+    onBackExit: () -> Unit,
+    onVideoBoundsChanged: ((android.graphics.Rect) -> Unit)? = null
 ) {
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
     val uiExtras by viewModel.uiExtras.collectAsStateWithLifecycle()
@@ -141,7 +142,8 @@ fun PlayerScreen(
             videoFrameRate = playbackState.stats.frameRate,
             subtitlesEnabled = playbackState.subtitlesEnabled,
             cues = playbackState.activeCues,
-            prefs = prefs
+            prefs = prefs,
+            onVideoBoundsChanged = onVideoBoundsChanged
         )
 
         if (!isInPipMode) {

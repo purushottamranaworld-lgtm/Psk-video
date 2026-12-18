@@ -84,6 +84,11 @@ class VideoClipTrimmer @Inject constructor(
             }
 
             if (trackIndexMap.isEmpty()) {
+                runCatching { muxer.release() }
+                muxer = null
+                runCatching { extractor.release() }
+                extractor = null
+                tempFile.delete()
                 return@withContext Result.failure(IllegalStateException("Unsupported container track format for fast trim."))
             }
 
@@ -112,8 +117,12 @@ class VideoClipTrimmer @Inject constructor(
                     val srcTrack = extractor.sampleTrackIndex
                     val dstTrack = trackIndexMap[srcTrack]
                     if (dstTrack != null) {
+                        val mappedFlags = MediaFlagConverter.fromExtractorSampleFlags(extractor.sampleFlags)
+                        if (mappedFlags.isEncrypted) {
+                            throw IllegalStateException("Cannot fast-trim encrypted or DRM-protected media streams.")
+                        }
                         bufferInfo.presentationTimeUs = (sampleTimeUs - startUs).coerceAtLeast(0L)
-                        bufferInfo.flags = extractor.sampleFlags
+                        bufferInfo.flags = mappedFlags.bufferFlags
                         muxer.writeSampleData(dstTrack, buffer, bufferInfo)
                     }
                     onProgress(((sampleTimeUs - startUs).toFloat() / spanUs.toFloat()).coerceIn(0f, 1f))

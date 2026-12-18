@@ -372,6 +372,7 @@ jobs:
           path: |
             ci-reports/
             app/build/reports/
+            app/build/test-results/
           retention-days: 14
 
       # 22. Write structured Release Summary

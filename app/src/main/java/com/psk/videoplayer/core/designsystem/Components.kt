@@ -58,12 +58,12 @@ import com.psk.videoplayer.core.database.entity.VideoEntity
 fun PskVideoCard(
     video: VideoEntity,
     imageLoader: ImageLoader,
-    selected: Boolean = false,
-    compact: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onMoreClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    compact: Boolean = false
 ) {
     val containerColor = if (selected) {
         MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
@@ -334,9 +334,9 @@ fun PskFolderCard(
 fun PskEmptyState(
     title: String,
     subtitle: String,
+    modifier: Modifier = Modifier,
     actionLabel: String? = null,
-    onAction: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    onAction: (() -> Unit)? = null
 ) {
     Column(
         modifier = modifier

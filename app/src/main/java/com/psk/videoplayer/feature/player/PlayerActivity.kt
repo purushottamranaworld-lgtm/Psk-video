@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.graphics.Rect
 import android.graphics.drawable.Icon
 import android.media.AudioManager
 import android.net.Uri
@@ -20,6 +21,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -45,6 +47,7 @@ class PlayerActivity : AppCompatActivity() {
     private var sessionFuture: ListenableFuture<MediaController>? = null
     private lateinit var audioManager: AudioManager
     private var isInPipMode = false
+    private var videoSourceRect: Rect? = null
 
     private val pipActionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -74,6 +77,18 @@ class PlayerActivity : AppCompatActivity() {
             val prefs by viewModel.preferences.collectAsStateWithLifecycle()
             val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
 
+            val uiExtras by viewModel.uiExtras.collectAsStateWithLifecycle()
+
+            LaunchedEffect(
+                playbackState.isPlaying,
+                playbackState.stats.width,
+                playbackState.stats.height,
+                prefs.backgroundAudioEnabled,
+                uiExtras.isLocked
+            ) {
+                updatePipParams()
+            }
+
             if (prefs.keepScreenOn && playbackState.isPlaying) {
                 window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             } else {
@@ -98,7 +113,13 @@ class PlayerActivity : AppCompatActivity() {
                         viewModel.minimizeToMiniPlayer()
                         finish()
                     },
-                    onBackExit = { finish() }
+                    onBackExit = { finish() },
+                    onVideoBoundsChanged = { rect ->
+                        if (videoSourceRect != rect) {
+                            videoSourceRect = rect
+                            updatePipParams()
+                        }
+                    }
                 )
             }
         }
@@ -112,7 +133,11 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (viewModel.playbackState.value.isPlaying && !viewModel.preferences.value.backgroundAudioEnabled) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S &&
+            viewModel.playbackState.value.isPlaying &&
+            !viewModel.preferences.value.backgroundAudioEnabled &&
+            !viewModel.uiExtras.value.isLocked
+        ) {
             tryEnterPipMode()
         }
     }
@@ -195,11 +220,7 @@ class PlayerActivity : AppCompatActivity() {
         return clamped
     }
 
-    private fun tryEnterPipMode(): Boolean {
-        if (!packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
-            viewModel.reportPipUnavailable()
-            return false
-        }
+    private fun buildPipParams(): PictureInPictureParams {
         val stats = viewModel.playbackState.value.stats
         val aspect = if (stats.width > 0 && stats.height > 0) {
             Rational(stats.width, stats.height).let { r ->
@@ -233,10 +254,33 @@ class PlayerActivity : AppCompatActivity() {
         val builder = PictureInPictureParams.Builder()
             .setAspectRatio(aspect)
             .setActions(listOf(playPauseAction))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            builder.setAutoEnterEnabled(false)
+
+        videoSourceRect?.takeIf { !it.isEmpty }?.let { rect ->
+            builder.setSourceRectHint(rect)
         }
-        return enterPictureInPictureMode(builder.build())
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val shouldAutoEnter = isPlaying &&
+                !viewModel.preferences.value.backgroundAudioEnabled &&
+                !viewModel.uiExtras.value.isLocked
+            builder.setAutoEnterEnabled(shouldAutoEnter)
+        }
+        return builder.build()
+    }
+
+    private fun updatePipParams() {
+        if (!packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            return
+        }
+        runCatching { setPictureInPictureParams(buildPipParams()) }
+    }
+
+    private fun tryEnterPipMode(): Boolean {
+        if (!packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+            viewModel.reportPipUnavailable()
+            return false
+        }
+        return enterPictureInPictureMode(buildPipParams())
     }
 
     companion object {

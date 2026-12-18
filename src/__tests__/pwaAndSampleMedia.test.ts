@@ -387,3 +387,73 @@ describe('Suite 143: Permanent CI/CD, wrapper heap & ClickableViewAccessibility 
     expect(vr).not.toContain('setOnTouchListener');
   });
 });
+
+describe('Suite 144: CI Run #9 lint repair, MediaFlagConverter & PiP regression guards', () => {
+  it('converts MediaExtractor sampleFlags via MediaFlagConverter and isolates SAMPLE_FLAG_ENCRYPTED', () => {
+    const root = process.cwd();
+    const converter = fs.readFileSync(
+      path.join(root, 'app/src/main/java/com/psk/videoplayer/core/trimmer/MediaFlagConverter.kt'),
+      'utf8',
+    );
+    const trimmer = fs.readFileSync(
+      path.join(root, 'app/src/main/java/com/psk/videoplayer/core/trimmer/VideoClipTrimmer.kt'),
+      'utf8',
+    );
+    const unitTest = fs.readFileSync(
+      path.join(root, 'app/src/test/java/com/psk/videoplayer/MediaFlagConverterTest.kt'),
+      'utf8',
+    );
+
+    expect(converter).toContain('MediaExtractor.SAMPLE_FLAG_SYNC');
+    expect(converter).toContain('MediaCodec.BUFFER_FLAG_KEY_FRAME');
+    expect(converter).toContain('MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME');
+    expect(converter).toContain('MediaCodec.BUFFER_FLAG_PARTIAL_FRAME');
+    expect(converter).toContain('isEncrypted = isEncrypted');
+    expect(trimmer).toContain('MediaFlagConverter.fromExtractorSampleFlags');
+    expect(trimmer).not.toContain('bufferInfo.flags = extractor.sampleFlags');
+    expect(trimmer).toContain('mappedFlags.isEncrypted');
+    expect(unitTest).toContain('encryptedSample_isPreservedSeparately_andNeverBecomesCodecConfig');
+    expect(unitTest).toContain('partialFrameSample_mapsToCodecPartialFrame_andNeverBecomesEndOfStream');
+  });
+
+  it('fixes ModifierParameter, ObsoleteSdkInt, PiP autoEnter/sourceRectHint, widget drawable, and Vite devOptions', () => {
+    const root = process.cwd();
+    const components = fs.readFileSync(
+      path.join(root, 'app/src/main/java/com/psk/videoplayer/core/designsystem/Components.kt'),
+      'utf8',
+    );
+    expect(components).toMatch(/fun PskVideoCard\([\s\S]*?onMoreClick: \(\) -> Unit,\s*modifier: Modifier = Modifier,\s*selected: Boolean = false/);
+    expect(components).toMatch(/fun PskEmptyState\([\s\S]*?subtitle: String,\s*modifier: Modifier = Modifier,\s*actionLabel: String\? = null/);
+
+    const scanner = fs.readFileSync(
+      path.join(root, 'app/src/main/java/com/psk/videoplayer/data/scanner/MediaScanner.kt'),
+      'utf8',
+    );
+    const service = fs.readFileSync(
+      path.join(root, 'app/src/main/java/com/psk/videoplayer/playback/service/PskMediaSessionService.kt'),
+      'utf8',
+    );
+    expect(scanner).not.toContain('Build.VERSION_CODES.M');
+    expect(service).not.toContain('Build.VERSION_CODES.O');
+
+    const pipActivity = fs.readFileSync(
+      path.join(root, 'app/src/main/java/com/psk/videoplayer/feature/player/PlayerActivity.kt'),
+      'utf8',
+    );
+    expect(pipActivity).toContain('setSourceRectHint(rect)');
+    expect(pipActivity).toContain('setAutoEnterEnabled(shouldAutoEnter)');
+
+    const widgetLayout = fs.readFileSync(
+      path.join(root, 'app/src/main/res/layout/widget_continue_watching.xml'),
+      'utf8',
+    );
+    expect(widgetLayout).toContain('@drawable/bg_widget_card');
+    expect(fs.existsSync(path.join(root, 'app/src/main/res/drawable/bg_widget_card.xml'))).toBe(true);
+
+    const viteCfg = fs.readFileSync(path.join(root, 'vite.config.ts'), 'utf8');
+    expect(viteCfg).toMatch(/devOptions:\s*\{\s*enabled:\s*false/);
+    const mainTsx = fs.readFileSync(path.join(root, 'src/main.tsx'), 'utf8');
+    expect(mainTsx).toContain('import.meta.env.PROD');
+  });
+});
+

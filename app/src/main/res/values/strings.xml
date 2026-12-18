@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">PSK Video Player</string>
-    <string name="brand_tagline">Every frame. Every moment. Your control.</string>
 
     <!-- Bottom navigation -->
     <string name="nav_videos">Videos</string>
@@ -25,7 +24,6 @@
     <string name="onboarding_start_watching">Start Watching</string>
 
     <!-- Home -->
-    <string name="home_greeting">Library</string>
     <string name="section_continue_watching">Continue Watching</string>
     <string name="section_recently_played">Recently Played</string>
     <string name="section_recently_added">Recently Added</string>
@@ -53,19 +51,10 @@
     <string name="cd_cast">Cast &amp; external display</string>
     <string name="cd_orientation">Rotate screen</string>
     <string name="cd_aspect_ratio">Aspect ratio &amp; zoom</string>
-    <string name="cd_hdr_quality">HDR &amp; Video Quality</string>
-    <string name="cd_decoder">Decoder Studio</string>
-    <string name="cd_bookmarks">Bookmarks</string>
     <string name="cd_more">More options</string>
     <string name="cd_search">Search library</string>
     <string name="cd_settings">Settings</string>
     <string name="cd_refresh">Refresh library</string>
-
-    <!-- Subtitles & Audio -->
-    <string name="subtitle_studio_title">Subtitle Studio</string>
-    <string name="audio_studio_title">Audio Track Studio</string>
-    <string name="hdr_studio_title">HDR &amp; Video Quality</string>
-    <string name="decoder_studio_title">Decoder Studio</string>
 
     <!-- Widgets -->
     <string name="widget_continue_watching_name">PSK Continue Watching</string>

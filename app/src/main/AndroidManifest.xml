@@ -77,10 +77,16 @@
             </intent-filter>
         </activity>
 
+        <!--
+            Media3 MediaSessionService MUST remain exported without a custom permission so
+            Android system media notifications, lock screen controls, Bluetooth/headset
+            buttons, Android Auto, and Wear OS controllers can bind to MediaSessionService.
+        -->
         <service
             android:name=".playback.service.PskMediaSessionService"
             android:exported="true"
-            android:foregroundServiceType="mediaPlayback">
+            android:foregroundServiceType="mediaPlayback"
+            tools:ignore="ExportedService">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>

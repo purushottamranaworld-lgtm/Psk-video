@@ -503,6 +503,12 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
         if (stripped.includes('setOnTouchListener') && !stripped.includes('performClick')) {
           failures.push(`${fileRel}: calls setOnTouchListener without performClick() (triggers Android Lint ClickableViewAccessibility)`);
         }
+        if (/bufferInfo\.flags\s*=\s*extractor\.sampleFlags/.test(stripped) || /bufferInfo\.flags\s*=\s*[^;\n]*SAMPLE_FLAG_/.test(stripped)) {
+          failures.push(`${fileRel}: assigns MediaExtractor sample flags directly to MediaCodec.BufferInfo.flags (use MediaFlagConverter)`);
+        }
+        if (/Build\.VERSION\.SDK_INT\s*>=\s*Build\.VERSION_CODES\.(?:M|N|N_MR1|O)\b/.test(stripped)) {
+          failures.push(`${fileRel}: contains obsolete Build.VERSION_CODES <= O guard (minSdk is 26)`);
+        }
       }
     }
   }

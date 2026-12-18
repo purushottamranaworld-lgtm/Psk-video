@@ -1,5 +1,6 @@
 package com.psk.videoplayer.feature.player
 
+import android.graphics.Rect
 import android.view.LayoutInflater
 import android.view.SurfaceView
 import androidx.compose.foundation.background
@@ -20,6 +21,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -55,7 +58,8 @@ fun PlayerVideoSurface(
     subtitlesEnabled: Boolean,
     cues: List<Cue>,
     prefs: PskUserPreferences,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onVideoBoundsChanged: ((Rect) -> Unit)? = null
 ) {
     val resizeMode = when (aspectRatioMode) {
         AspectRatioMode.FIT, AspectRatioMode.ORIGINAL -> AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -125,13 +129,24 @@ fun PlayerVideoSurface(
                         )
                     }
                 },
-                modifier = ratioMod.graphicsLayer {
-                    scaleX = if (isMirrored) -zoomScale else zoomScale
-                    scaleY = zoomScale
-                    translationX = panX
-                    translationY = panY
-                    alpha = if (isNightMode) 0.85f else 1f
-                }
+                modifier = ratioMod
+                    .onGloballyPositioned { coords ->
+                        val b = coords.boundsInWindow()
+                        val w = (b.right - b.left).toInt()
+                        val h = (b.bottom - b.top).toInt()
+                        if (w > 0 && h > 0) {
+                            onVideoBoundsChanged?.invoke(
+                                Rect(b.left.toInt(), b.top.toInt(), b.right.toInt(), b.bottom.toInt())
+                            )
+                        }
+                    }
+                    .graphicsLayer {
+                        scaleX = if (isMirrored) -zoomScale else zoomScale
+                        scaleY = zoomScale
+                        translationX = panX
+                        translationY = panY
+                        alpha = if (isNightMode) 0.85f else 1f
+                    }
             )
         }
 
