@@ -131,42 +131,44 @@ fun PlayerGestureLayer(
                         onSingleTap()
                     },
                     onDoubleTap = { offset ->
-                        if (isLocked) return@detectTapGestures
-                        val relX = offset.x / widthPx
-                        val stepMs = prefs.doubleTapSeekSec * 1000L
-                        when {
-                            relX < 0.35f -> {
-                                onSeekBy(-stepMs)
-                                onGestureHudUpdate(
-                                    GestureHudFeedback(
-                                        type = ActiveGestureType.SEEK,
-                                        doubleTapText = "-${prefs.doubleTapSeekSec}s"
+                        if (!isLocked) {
+                            val relX = offset.x / widthPx
+                            val stepMs = prefs.doubleTapSeekSec * 1000L
+                            when {
+                                relX < 0.35f -> {
+                                    onSeekBy(-stepMs)
+                                    onGestureHudUpdate(
+                                        GestureHudFeedback(
+                                            type = ActiveGestureType.SEEK,
+                                            doubleTapText = "-${prefs.doubleTapSeekSec}s"
+                                        )
                                     )
-                                )
-                            }
-                            relX > 0.65f -> {
-                                onSeekBy(stepMs)
-                                onGestureHudUpdate(
-                                    GestureHudFeedback(
-                                        type = ActiveGestureType.SEEK,
-                                        doubleTapText = "+${prefs.doubleTapSeekSec}s"
+                                }
+                                relX > 0.65f -> {
+                                    onSeekBy(stepMs)
+                                    onGestureHudUpdate(
+                                        GestureHudFeedback(
+                                            type = ActiveGestureType.SEEK,
+                                            doubleTapText = "+${prefs.doubleTapSeekSec}s"
+                                        )
                                     )
-                                )
+                                }
+                                else -> onTogglePlayPause()
                             }
-                            else -> onTogglePlayPause()
                         }
                     },
                     onLongPress = {
-                        if (isLocked) return@detectLongPress
-                        preBoostSpeed = currentSpeed
-                        isBoosting = true
-                        onTemporarySpeed(prefs.longPressSpeed)
-                        onGestureHudUpdate(
-                            GestureHudFeedback(
-                                type = ActiveGestureType.SPEED_BOOST,
-                                doubleTapText = "${String.format(Locale.US, "%.2fx", prefs.longPressSpeed)} Speed · Slide ←/→"
+                        if (!isLocked) {
+                            preBoostSpeed = currentSpeed
+                            isBoosting = true
+                            onTemporarySpeed(prefs.longPressSpeed)
+                            onGestureHudUpdate(
+                                GestureHudFeedback(
+                                    type = ActiveGestureType.SPEED_BOOST,
+                                    doubleTapText = "${String.format(Locale.US, "%.2fx", prefs.longPressSpeed)} Speed · Slide ←/→"
+                                )
                             )
-                        )
+                        }
                     },
                     onPress = {
                         tryAwaitRelease()

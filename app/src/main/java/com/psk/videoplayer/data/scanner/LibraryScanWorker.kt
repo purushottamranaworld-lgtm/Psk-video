@@ -2,6 +2,7 @@ package com.psk.videoplayer.data.scanner
 
 import android.content.Context
 import androidx.hilt.work.HiltWorker
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -27,8 +28,11 @@ class LibraryScanWorker @AssistedInject constructor(
         private const val WORK_NAME = "psk_periodic_library_scan"
 
         fun schedulePeriodic(context: Context) {
-            val request = PeriodicWorkRequestBuilder<LibraryScanWorker>(12, TimeUnit.HOURS)
+            val constraints = Constraints.Builder()
                 .setRequiresBatteryNotLow(true)
+                .build()
+            val request = PeriodicWorkRequestBuilder<LibraryScanWorker>(12, TimeUnit.HOURS)
+                .setConstraints(constraints)
                 .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 WORK_NAME,

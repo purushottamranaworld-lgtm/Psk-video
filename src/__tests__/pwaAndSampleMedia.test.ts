@@ -260,3 +260,30 @@ describe('Suite 138: FullScreenPlayer code-splits hls.js for lean PWA startup', 
   });
 });
 
+describe('Suite 139: Native Kotlin WorkManager & Compose Gesture CI regression guards', () => {
+  it('ensures LibraryScanWorker sets battery constraints via Constraints.Builder', () => {
+    const worker = fs.readFileSync(
+      path.resolve(
+        process.cwd(),
+        'app/src/main/java/com/psk/videoplayer/data/scanner/LibraryScanWorker.kt',
+      ),
+      'utf8',
+    );
+    expect(worker).toContain('Constraints.Builder()');
+    expect(worker).toContain('.setConstraints(');
+  });
+
+  it('ensures PlayerGestureLayer avoids invalid labeled returns inside detectTapGestures lambdas', () => {
+    const gesture = fs.readFileSync(
+      path.resolve(
+        process.cwd(),
+        'app/src/main/java/com/psk/videoplayer/feature/player/PlayerGestureLayer.kt',
+      ),
+      'utf8',
+    );
+    expect(gesture).not.toContain('return@detectLongPress');
+    expect(gesture).not.toContain('return@detectTapGestures');
+  });
+});
+
+
