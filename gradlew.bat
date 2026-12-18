@@ -10,4 +10,4 @@ if not exist "%CLASSPATH%" (
   exit /b 1
 )
 
-java -Xmx2048m -classpath "%CLASSPATH%" org.gradle.wrapper.GradleWrapperMain %*
+java -Xmx64m -classpath "%CLASSPATH%" org.gradle.wrapper.GradleWrapperMain %*

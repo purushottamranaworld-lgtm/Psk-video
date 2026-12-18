@@ -85,9 +85,8 @@ fun Vr360VideoSurface(
 
     AndroidView(
         factory = { ctx ->
-            var prevX = 0f
-            var prevY = 0f
-            GLSurfaceView(ctx).apply {
+            AccessibleVrGlSurfaceView(ctx, renderer).apply {
+                contentDescription = "360 degree video surface. Drag to look around."
                 setEGLContextClientVersion(2)
                 renderer.onSurfaceReady = { surface ->
                     post { player.setVideoSurface(surface) }
@@ -95,25 +94,6 @@ fun Vr360VideoSurface(
                 renderer.onFrameAvailableCallback = { requestRender() }
                 setRenderer(renderer)
                 renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
-                setOnTouchListener { _, ev ->
-                    when (ev.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> {
-                            prevX = ev.x
-                            prevY = ev.y
-                            true
-                        }
-                        MotionEvent.ACTION_MOVE -> {
-                            val dx = ev.x - prevX
-                            val dy = ev.y - prevY
-                            prevX = ev.x
-                            prevY = ev.y
-                            renderer.addLookDelta(-dx * 0.22f, -dy * 0.22f)
-                            requestRender()
-                            true
-                        }
-                        else -> false
-                    }
-                }
             }
         },
         onRelease = { view ->
@@ -122,6 +102,49 @@ fun Vr360VideoSurface(
         },
         modifier = modifier
     )
+}
+
+private class AccessibleVrGlSurfaceView(
+    context: Context,
+    private val vrRenderer: Vr360GlRenderer
+) : GLSurfaceView(context) {
+    private var prevX = 0f
+    private var prevY = 0f
+    private var moved = false
+
+    override fun onTouchEvent(ev: MotionEvent): Boolean {
+        return when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                prevX = ev.x
+                prevY = ev.y
+                moved = false
+                true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = ev.x - prevX
+                val dy = ev.y - prevY
+                if (kotlin.math.abs(dx) > 2f || kotlin.math.abs(dy) > 2f) {
+                    moved = true
+                }
+                prevX = ev.x
+                prevY = ev.y
+                vrRenderer.addLookDelta(-dx * 0.22f, -dy * 0.22f)
+                requestRender()
+                true
+            }
+            MotionEvent.ACTION_UP -> {
+                if (!moved) {
+                    performClick()
+                }
+                true
+            }
+            else -> super.onTouchEvent(ev)
+        }
+    }
+
+    override fun performClick(): Boolean {
+        return super.performClick()
+    }
 }
 
 private class Vr360GlRenderer : GLSurfaceView.Renderer {

@@ -348,7 +348,42 @@ describe('Suite 142: LibraryRepository filter tier, Manifest intent-filters & R8
   });
 });
 
+describe('Suite 143: Permanent CI/CD, wrapper heap & ClickableViewAccessibility regression guards', () => {
+  it('bounds Gradle wrapper client JVM heap to <=64m in gradlew and gradlew.bat', () => {
+    const root = process.cwd();
+    const sh = fs.readFileSync(path.join(root, 'gradlew'), 'utf8');
+    const bat = fs.readFileSync(path.join(root, 'gradlew.bat'), 'utf8');
+    expect(sh).toContain('-Xmx64m');
+    expect(sh).not.toContain('-Xmx2048m');
+    expect(bat).toContain('-Xmx64m');
+    expect(bat).not.toContain('-Xmx2048m');
+  });
 
+  it('uses Node 24 GitHub Actions, single Gradle cache owner, androidTest compile check, and aapt2 badging verification', () => {
+    const yml = fs.readFileSync(
+      path.resolve(process.cwd(), '.github/workflows/android-release.yml'),
+      'utf8',
+    );
+    expect(yml).toContain('gradle/actions/setup-gradle@v6');
+    expect(yml).not.toContain('gradle/actions/setup-gradle@v4');
+    expect(yml).toContain('softprops/action-gh-release@v3');
+    expect(yml).not.toContain('softprops/action-gh-release@v2');
+    expect(yml).not.toContain('cache: gradle');
+    expect(yml).toContain('set +o pipefail');
+    expect(yml).toContain('compileDebugAndroidTestKotlin');
+    expect(yml).toContain('dump badging');
+    expect(yml).toContain("steps.keystore.outputs.has_signing == 'true'");
+  });
 
-
-
+  it('implements performClick() inside Vr360VideoSurface instead of raw setOnTouchListener', () => {
+    const vr = fs.readFileSync(
+      path.resolve(
+        process.cwd(),
+        'app/src/main/java/com/psk/videoplayer/feature/player/Vr360VideoSurface.kt',
+      ),
+      'utf8',
+    );
+    expect(vr).toContain('override fun performClick()');
+    expect(vr).not.toContain('setOnTouchListener');
+  });
+});

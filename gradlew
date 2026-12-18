@@ -18,4 +18,4 @@ if [ ! -f "$CLASSPATH" ]; then
   fi
 fi
 
-exec java -Xmx2048m -classpath "$CLASSPATH" org.gradle.wrapper.GradleWrapperMain "$@"
+exec java -Xmx64m ${GRADLE_OPTS:-} -classpath "$CLASSPATH" org.gradle.wrapper.GradleWrapperMain "$@"

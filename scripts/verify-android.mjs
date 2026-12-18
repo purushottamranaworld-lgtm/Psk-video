@@ -204,6 +204,51 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
     }
   }
 
+  // 2b. Gradle wrapper client JVM heap guard (prevents wasting 2 GB RAM alongside Gradle/Kotlin daemons)
+  for (const wrapperRel of ['gradlew', 'gradlew.bat']) {
+    const wrapperPath = path.join(rootDir, wrapperRel);
+    if (fs.existsSync(wrapperPath)) {
+      const wrapperSrc = fs.readFileSync(wrapperPath, 'utf8');
+      const wrapXmx = wrapperSrc.match(/-Xmx(\d+)([mMgG])/);
+      if (wrapXmx) {
+        const val = Number(wrapXmx[1]);
+        const mb = wrapXmx[2].toLowerCase() === 'g' ? val * 1024 : val;
+        if (mb > 256) {
+          failures.push(
+            `${wrapperRel}: wrapper client JVM heap -Xmx${wrapXmx[1]}${wrapXmx[2]} exceeds safe bound (<=256m)`,
+          );
+        }
+      }
+    }
+  }
+
+  // 2c. GitHub Actions CI/CD workflow reliability guards
+  const workflowPath = path.join(rootDir, '.github/workflows/android-release.yml');
+  if (fs.existsSync(workflowPath)) {
+    const yml = fs.readFileSync(workflowPath, 'utf8');
+    if (yml.includes('gradle/actions/setup-gradle@v4')) {
+      failures.push('.github/workflows/android-release.yml uses outdated setup-gradle@v4 (Node 20 deprecation; use @v6)');
+    }
+    if (yml.includes('softprops/action-gh-release@v2')) {
+      failures.push('.github/workflows/android-release.yml uses deprecated action-gh-release@v2 (use @v3 for Node 24)');
+    }
+    if (yml.includes('cache: gradle') && yml.includes('gradle/actions/setup-gradle')) {
+      failures.push('.github/workflows/android-release.yml duplicates cache: gradle in setup-java alongside setup-gradle');
+    }
+    if (/sdkmanager[\s\S]{0,160}["']tools["']/.test(yml)) {
+      failures.push('.github/workflows/android-release.yml references obsolete Android SDK package "tools"');
+    }
+    if (!yml.includes('compileDebugAndroidTestKotlin')) {
+      failures.push('.github/workflows/android-release.yml must compile androidTest sources via compileDebugAndroidTestKotlin');
+    }
+    if (!yml.includes('aapt2') || !yml.includes('dump badging')) {
+      failures.push('.github/workflows/android-release.yml must verify package ID and version via aapt2 dump badging');
+    }
+    if (yml.includes('yes | sdkmanager --licenses') && !yml.includes('set +o pipefail')) {
+      failures.push('.github/workflows/android-release.yml must guard yes | sdkmanager --licenses with set +o pipefail');
+    }
+  }
+
   // 3. ProGuard / R8 keep rules for release APK/AAB
   const proguardPath = path.join(rootDir, 'app/proguard-rules.pro');
   if (fs.existsSync(proguardPath)) {
@@ -455,6 +500,9 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
             failures.push(`${fileRel}:${idx + 1}: uses mutableStateOf on primitive literal (use mutableIntStateOf/mutableFloatStateOf/mutableLongStateOf)`);
           }
         });
+        if (stripped.includes('setOnTouchListener') && !stripped.includes('performClick')) {
+          failures.push(`${fileRel}: calls setOnTouchListener without performClick() (triggers Android Lint ClickableViewAccessibility)`);
+        }
       }
     }
   }

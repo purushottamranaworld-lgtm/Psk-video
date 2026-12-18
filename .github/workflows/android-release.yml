@@ -57,13 +57,12 @@ jobs:
         with:
           bun-version: '1.4.5'
 
-      # 4. Setup Java JDK 21 (Temurin)
+      # 4. Setup Java JDK 21 (Temurin) — Gradle caching is owned exclusively by setup-gradle@v6
       - name: Setup Java
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
-          cache: gradle
 
       # 5. Setup Android SDK
       - name: Setup Android SDK
@@ -74,18 +73,22 @@ jobs:
         run: |
           set -euo pipefail
 
-          yes | sdkmanager --licenses >/dev/null || true
+          # Disable pipefail only for `yes | sdkmanager` so SIGPIPE when stdin closes cannot abort the step
+          (set +o pipefail; yes | sdkmanager --licenses >/dev/null 2>&1 || true)
 
           sdkmanager \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
-          yes | sdkmanager --licenses >/dev/null || true
+          (set +o pipefail; yes | sdkmanager --licenses >/dev/null 2>&1 || true)
 
-      # 7. Setup Gradle 8.10.2 & ensure wrapper jar is available
+          test -d "${ANDROID_HOME}/platforms/android-35"
+          test -d "${ANDROID_HOME}/build-tools/35.0.0"
+
+      # 7. Setup Gradle 8.10.2 & ensure wrapper jar is available (Node 24 native)
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.10.2'
 
@@ -187,8 +190,18 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [ -z "${ANDROID_KEYSTORE_BASE64:-}" ] || [ -z "${ANDROID_KEYSTORE_PASSWORD:-}" ] || [ -z "${ANDROID_KEY_ALIAS:-}" ] || [ -z "${ANDROID_KEY_PASSWORD:-}" ]; then
-            echo "Release signing secrets not configured; Debug APK passes verification and Release APK/AAB will be built unsigned."
+          MISSING_SECRETS=""
+          [ -z "${ANDROID_KEYSTORE_BASE64:-}" ] && MISSING_SECRETS="$MISSING_SECRETS ANDROID_KEYSTORE_BASE64"
+          [ -z "${ANDROID_KEYSTORE_PASSWORD:-}" ] && MISSING_SECRETS="$MISSING_SECRETS ANDROID_KEYSTORE_PASSWORD"
+          [ -z "${ANDROID_KEY_ALIAS:-}" ] && MISSING_SECRETS="$MISSING_SECRETS ANDROID_KEY_ALIAS"
+          [ -z "${ANDROID_KEY_PASSWORD:-}" ] && MISSING_SECRETS="$MISSING_SECRETS ANDROID_KEY_PASSWORD"
+
+          if [ -n "$MISSING_SECRETS" ]; then
+            if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+              echo "::error::Tagged release requires signing secrets. Missing:$MISSING_SECRETS"
+              exit 1
+            fi
+            echo "Release signing secrets missing ($MISSING_SECRETS); Debug APK passes verification and Release APK/AAB will be built explicitly unsigned."
             echo "has_signing=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -245,11 +258,12 @@ jobs:
           echo "ANDROID_KEYSTORE_PATH=release-keystore.jks" >> "$GITHUB_ENV"
           echo "has_signing=true" >> "$GITHUB_OUTPUT"
 
-      # 15. Run isolated Kotlin unit tests & Android Lint
-      - name: Run Kotlin unit tests & Android Lint
+      # 15. Run isolated Kotlin unit tests, androidTest compilation check & Android Lint
+      - name: Run Kotlin unit tests, androidTest compile & Android Lint
         run: |
           set -euo pipefail
           ./gradlew testDebugUnitTest --no-daemon
+          ./gradlew compileDebugAndroidTestKotlin --no-daemon
           ./gradlew lintDebug --no-daemon
 
       # 15b. Print Unit Test failures & Android Lint errors first in CI logs
@@ -310,6 +324,14 @@ jobs:
           RELEASE_AAB=$(find app/build/outputs/bundle/release -name "*.aab" | head -n 1)
           test -s "$RELEASE_APK"
           test -s "$RELEASE_AAB"
+
+          AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)
+          test -x "$AAPT2"
+          BADGING=$("$AAPT2" dump badging "$RELEASE_APK" | head -n 5)
+          echo "$BADGING"
+          echo "$BADGING" | grep -q "name='com.psk.videoplayer'"
+          echo "$BADGING" | grep -q "versionName='${PSK_VERSION_NAME}'"
+          echo "$BADGING" | grep -q "versionCode='${PSK_BUILD_NUMBER}'"
 
           if [ "${{ steps.keystore.outputs.has_signing }}" = "true" ]; then
             cp "$RELEASE_APK" release-artifacts/PSK-Video-Player-release.apk
@@ -378,10 +400,10 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # 23. Publish GitHub Release on Tag
+      # 23. Publish GitHub Release on Tag (requires verified release signing)
       - name: Publish GitHub Release on Tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v') && steps.keystore.outputs.has_signing == 'true'
+        uses: softprops/action-gh-release@v3
         with:
           files: release-artifacts/*
           generate_release_notes: true

@@ -81,9 +81,7 @@ class HdrCapabilityInspector @Inject constructor(
         }
         if (colorInfo == null) return ContentHdrFormat.SDR
         return when (colorInfo.colorTransfer) {
-            C.COLOR_TRANSFER_ST2084 -> {
-                if (colorInfo.hdrStaticInfo != null) ContentHdrFormat.HDR10 else ContentHdrFormat.HDR10
-            }
+            C.COLOR_TRANSFER_ST2084 -> ContentHdrFormat.HDR10
             C.COLOR_TRANSFER_HLG -> ContentHdrFormat.HLG
             else -> ContentHdrFormat.SDR
         }
