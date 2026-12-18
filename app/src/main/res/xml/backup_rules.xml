@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
+    <!-- Never back up private vault blobs, device-bound encrypted network credentials,
+         local media database, or DataStore preferences (holds vault PIN verifier & optional API keys). -->
     <exclude domain="file" path="private_vault/" />
+    <exclude domain="file" path="psk_network_shares.json" />
+    <exclude domain="file" path="datastore/psk_preferences.preferences_pb" />
     <exclude domain="database" path="psk_video_player.db" />
 </full-backup-content>

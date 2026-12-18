@@ -566,6 +566,7 @@ private fun HdrQualityStudioSheet(
         Text("HDR & Video Quality", style = MaterialTheme.typography.titleLarge)
         if (hdr != null) {
             Text("Detected Format: ${hdr.contentFormat.name}", style = MaterialTheme.typography.titleMedium)
+            Text("Tone-Mapping Status: ${hdr.toneMappingStatus.name}", style = MaterialTheme.typography.labelLarge)
             Text(hdr.explanation, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
                 "Display HDR: HDR10=${hdr.displayCapabilities.supportsHdr10}, HDR10+=${hdr.displayCapabilities.supportsHdr10Plus}, HLG=${hdr.displayCapabilities.supportsHlg}, DV=${hdr.displayCapabilities.supportsDolbyVision}",
@@ -633,6 +634,17 @@ private fun DecoderStudioSheet(
                 "Active Decoder: ${stats.decoderName ?: "Initializing"} (${when (stats.isHardwareDecoder) { true -> "Hardware"; false -> "Software"; null -> "Pending" }})",
                 style = MaterialTheme.typography.titleMedium
             )
+            Text(
+                "Requested: ${state.decoderMode.name} • Effective: ${stats.effectiveDecoderMode.name}${if (stats.decoderFallbackUsed) " (Fallback)" else ""}",
+                style = MaterialTheme.typography.labelLarge
+            )
+            stats.decoderSelectionExplanation?.let { explanation ->
+                Text(
+                    explanation,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
             Text(
                 "Surface: ${stats.surfaceType} • Dropped Frames: ${stats.droppedFrames}",
                 style = MaterialTheme.typography.bodyMedium,

@@ -256,11 +256,17 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
     if (!yml.includes('PIPESTATUS[1]')) {
       failures.push('.github/workflows/android-release.yml must check license command exit status explicitly via PIPESTATUS[1]');
     }
-    if (!yml.includes('sdk list --all') || !yml.includes('sdk install')) {
-      failures.push('.github/workflows/android-release.yml must inspect and install SDK packages via official Android CLI (sdk list --all / sdk install)');
+    if (!yml.includes('--list --channel=0')) {
+      failures.push('.github/workflows/android-release.yml must enumerate stable Android SDK packages via sdkmanager --list --channel=0');
     }
-    if (/"platforms;android-37"/.test(yml)) {
-      failures.push('.github/workflows/android-release.yml must not hardcode legacy "platforms;android-37" without resolving minor-versioned platforms/android-37.0 from android sdk list --all');
+    if (/yes\s*\|\s*sdkmanager\s+--licenses[^\n]*\|\|\s*true/.test(yml)) {
+      failures.push('.github/workflows/android-release.yml must not swallow sdkmanager --licenses exit codes with || true');
+    }
+    if (!yml.includes('BUILD_COMMIT_SHA')) {
+      failures.push('.github/workflows/android-release.yml must export BUILD_COMMIT_SHA for artifact provenance');
+    }
+    if (!yml.includes('PSK_SHORT_SHA')) {
+      failures.push('.github/workflows/android-release.yml must include commit short SHA in uploaded artifact names for freshness');
     }
     if (/dump badging[^\n]*\|\s*head\b/.test(yml)) {
       failures.push('.github/workflows/android-release.yml must redirect aapt2 dump badging to a file instead of piping to head (prevents SIGPIPE)');

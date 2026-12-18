@@ -11,6 +11,7 @@ import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import androidx.documentfile.provider.DocumentFile
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -76,8 +77,10 @@ class SafStorageManager @Inject constructor(
             } else {
                 FileOperationResult.Error(se.localizedMessage ?: "Permission denied")
             }
-        } catch (t: Throwable) {
-            FileOperationResult.Error(t.localizedMessage ?: "Failed to delete file")
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            FileOperationResult.Error(e.localizedMessage ?: "Failed to delete file")
         }
     }
 
@@ -102,8 +105,10 @@ class SafStorageManager @Inject constructor(
             } else {
                 FileOperationResult.Error(se.localizedMessage ?: "Permission denied for rename")
             }
-        } catch (t: Throwable) {
-            FileOperationResult.Error(t.localizedMessage ?: "Failed to rename file")
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            FileOperationResult.Error(e.localizedMessage ?: "Failed to rename file")
         }
     }
 

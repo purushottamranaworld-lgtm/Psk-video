@@ -10,6 +10,7 @@ import com.psk.videoplayer.core.database.entity.PlaylistEntity
 import com.psk.videoplayer.core.database.entity.PlaylistVideoEntity
 import com.psk.videoplayer.core.database.entity.VideoEntity
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -105,8 +106,10 @@ class LibraryBackupManager @Inject constructor(
             } ?: return@withContext Result.failure(IllegalStateException("Could not open destination URI"))
 
             Result.success(backupPlaylists.size + allBookmarks.size + collections.size)
-        } catch (t: Throwable) {
-            Result.failure(t)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
@@ -153,8 +156,10 @@ class LibraryBackupManager @Inject constructor(
             }
 
             Result.success(restoredCount)
-        } catch (t: Throwable) {
-            Result.failure(t)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
@@ -202,8 +207,10 @@ class LibraryBackupManager @Inject constructor(
                 }
             }
             Result.success(plId)
-        } catch (t: Throwable) {
-            Result.failure(t)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 }

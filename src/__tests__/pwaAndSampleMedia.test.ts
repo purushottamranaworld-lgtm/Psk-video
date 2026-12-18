@@ -222,7 +222,7 @@ describe('Suite 136: Production asset & bundle budget verification scripts', () 
 });
 
 describe('Suite 137: Adapted GitHub Actions Web PWA + Android Signed Release workflow', () => {
-  it('configures Node 22, Bun 1.4.5, Java 21, SDK 37, build-tools 36.0.0, Gradle 9.6.0, ValidateKey.java, apksigner, jarsigner, and cleanup', () => {
+  it('configures Node 22, Bun 1.4.5, Java 21, SDK 37 via sdkmanager --list --channel=0, Gradle 9.6.0, ValidateKey.java, apksigner, jarsigner, provenance, and cleanup', () => {
     const yml = fs.readFileSync(
       path.resolve(process.cwd(), '.github/workflows/android-release.yml'),
       'utf8',
@@ -231,15 +231,18 @@ describe('Suite 137: Adapted GitHub Actions Web PWA + Android Signed Release wor
     expect(yml).toContain("bun-version: '1.4.5'");
     expect(yml).toContain("node-version: '22'");
     expect(yml).toContain("java-version: '21'");
-    expect(yml).toContain('sdk list --all');
-    expect(yml).toContain('sdk install');
-    expect(yml).toContain('platforms/android-${REQUIRED_API}.0');
-    expect(yml).toContain('36.0.0');
+    expect(yml).toContain('sdkmanager');
+    expect(yml).toContain('--list --channel=0');
+    expect(yml).toContain('android-sdk-packages.txt');
+    expect(yml).toContain('PIPESTATUS[1]');
+    expect(yml).toContain('build-tools;36.0.0');
     expect(yml).toContain("gradle-version: '9.6.0'");
     expect(yml).toContain('bun install --frozen-lockfile');
     expect(yml).toContain('npm run verify:assets');
     expect(yml).toContain('npm run verify:budget');
     expect(yml).toContain('ValidateKey.java');
+    expect(yml).toContain('BUILD_COMMIT_SHA');
+    expect(yml).toContain('PSK_SHORT_SHA');
     expect(yml).toContain('./gradlew testDebugUnitTest --no-daemon');
     expect(yml).toContain('./gradlew lintDebug --no-daemon');
     expect(yml).toContain('./gradlew assembleDebug --no-daemon');
@@ -514,13 +517,56 @@ describe('Suite 145: v1.1.0 AGP 9.5.3 built-in Kotlin, API 37 & GitHub Release A
     expect(yml).toContain('v${{ env.PSK_VERSION_NAME }}-build.${{ env.PSK_BUILD_NUMBER }}');
     expect(yml).toContain("make_latest: 'true'");
     expect(yml).toContain('Upload partial Android Artifacts on failure');
-    expect(yml).toContain('Gradle 9.6.0 · Android SDK 37');
+    expect(yml).toContain('Gradle 9.6.0 · AGP 9.5.3');
     expect(yml).toContain('PIPESTATUS[1]');
     expect(yml).not.toMatch(/yes\s*\|\s*sdkmanager\s+--licenses[^\n]*\|\|\s*true/);
-    expect(yml).not.toContain('"platforms;android-37"');
     expect(yml).toContain('yes 2>/dev/null');
     expect(yml).toContain('Configured AGP version');
     expect(yml).toContain('Configured Gradle wrapper version');
+    expect(yml).toContain('Actions Artifact ZIP vs Standalone Release APK/AAB');
   });
 });
 
+describe('Suite 146: P0/P1 security hardening, backup exclusions, and dependency cleanup', () => {
+  it('excludes private vault, credentials, Room DB, and DataStore preferences from all Android backup rules', () => {
+    const root = process.cwd();
+    const backupRules = fs.readFileSync(path.join(root, 'app/src/main/res/xml/backup_rules.xml'), 'utf8');
+    const extractionRules = fs.readFileSync(path.join(root, 'app/src/main/res/xml/data_extraction_rules.xml'), 'utf8');
+
+    for (const xml of [backupRules, extractionRules]) {
+      expect(xml).toContain('private_vault/');
+      expect(xml).toContain('psk_network_shares.json');
+      expect(xml).toContain('psk_preferences.preferences_pb');
+      expect(xml).toContain('psk_video_player.db');
+    }
+    expect(extractionRules).toContain('<cloud-backup>');
+    expect(extractionRules).toContain('<device-transfer>');
+  });
+
+  it('uses PBKDF2 PIN hashing, byte-bounded thumbnail cache, strict origin matching, and zero unused server packages', () => {
+    const root = process.cwd();
+    const vaultSrc = fs.readFileSync(
+      path.join(root, 'app/src/main/java/com/psk/videoplayer/core/security/PrivateVaultManager.kt'),
+      'utf8',
+    );
+    expect(vaultSrc).toContain('PBKDF2WithHmacSHA256');
+    expect(vaultSrc).toContain('AWAITING_SOURCE_DELETE');
+    expect(vaultSrc).toContain('clearPassword()');
+
+    const thumbSrc = fs.readFileSync(
+      path.join(root, 'app/src/main/java/com/psk/videoplayer/core/artwork/ThumbnailEngine.kt'),
+      'utf8',
+    );
+    expect(thumbSrc).toContain('override fun sizeOf');
+    expect(thumbSrc).toContain('PREVIEW_CACHE_MAX_KB');
+
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    expect(pkg.dependencies['@google/genai']).toBeUndefined();
+    expect(pkg.dependencies.dotenv).toBeUndefined();
+    expect(pkg.dependencies.express).toBeUndefined();
+    expect(pkg.devDependencies['@types/express']).toBeUndefined();
+  });
+});

@@ -71,6 +71,9 @@ data class VideoTechnicalStats(
     val bitDepth: Int? = null,
     val decoderName: String? = null,
     val isHardwareDecoder: Boolean? = null,
+    val effectiveDecoderMode: DecoderMode = DecoderMode.AUTO,
+    val decoderFallbackUsed: Boolean = false,
+    val decoderSelectionExplanation: String? = null,
     val surfaceType: String = "SurfaceView",
     val droppedFrames: Int = 0
 )

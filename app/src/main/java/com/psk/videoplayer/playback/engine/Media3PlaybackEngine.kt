@@ -38,6 +38,7 @@ import com.psk.videoplayer.core.database.entity.AudioTrackPreferenceEntity
 import com.psk.videoplayer.core.database.entity.SubtitlePreferenceEntity
 import com.psk.videoplayer.core.database.entity.VideoPreferenceEntity
 import com.psk.videoplayer.core.datastore.AspectRatioMode
+import com.psk.videoplayer.core.network.OriginAuthMatcher
 import com.psk.videoplayer.core.datastore.DecoderMode
 import com.psk.videoplayer.core.datastore.HdrOutputMode
 import com.psk.videoplayer.core.datastore.PskPreferencesRepository
@@ -97,33 +98,49 @@ class Media3PlaybackEngine @Inject constructor(
     private var fallbackAttemptedForCurrentMedia = false
     private var positionTickerJob: Job? = null
 
+    @Volatile
+    private var lastVideoColorInfo: androidx.media3.common.ColorInfo? = null
+
     private val itemAuthHeaders = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     private val okHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .followRedirects(true)
-        .addInterceptor { chain ->
+        .followSslRedirects(true)
+        .addNetworkInterceptor { chain ->
+            // Runs per-hop after redirects are resolved, so cross-origin redirects
+            // can never receive Authorization headers intended for another origin.
             val req = chain.request()
-            val urlStr = req.url.toString()
-            val auth = itemAuthHeaders[urlStr]
-                ?: itemAuthHeaders.entries.firstOrNull { (k, _) -> urlStr.startsWith(k) }?.value
-            if (auth != null && req.header("Authorization") == null) {
-                chain.proceed(req.newBuilder().header("Authorization", auth).build())
+            val reqUrl = req.url.toString()
+            val auth = OriginAuthMatcher.findMatchingHeader(reqUrl, itemAuthHeaders)
+            val cleaned = if (auth != null) {
+                req.newBuilder().header("Authorization", auth).build()
             } else {
-                chain.proceed(req)
+                // Strip any previously attached Authorization header if redirected cross-origin.
+                if (req.header("Authorization") != null) {
+                    req.newBuilder().removeHeader("Authorization").build()
+                } else {
+                    req
+                }
             }
+            chain.proceed(cleaned)
         }
         .build()
 
     private val dynamicCodecSelector = MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
         val raw = MediaCodecUtil.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnelingDecoder)
-        val filtered = when (activeDecoderMode) {
-            DecoderMode.AUTO -> raw
-            DecoderMode.HARDWARE -> raw.filter { isHardwareMedia3Codec(it) }.ifEmpty { raw }
-            DecoderMode.SOFTWARE -> raw.filter { !isHardwareMedia3Codec(it) }.ifEmpty { raw }
+        val selection = decoderManager.selectDecoderInfosForMime(raw, activeDecoderMode)
+        _state.update { s ->
+            s.copy(
+                stats = s.stats.copy(
+                    effectiveDecoderMode = selection.effectiveMode,
+                    decoderFallbackUsed = selection.fallbackUsed,
+                    decoderSelectionExplanation = selection.explanation
+                )
+            )
         }
-        filtered
+        selection.selectedCodecs
     }
 
     private val renderersFactory = object : DefaultRenderersFactory(context) {
@@ -279,6 +296,7 @@ class Media3PlaybackEngine @Inject constructor(
             format: Format,
             decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?
         ) {
+            lastVideoColorInfo = format.colorInfo
             val assessment = hdrInspector.assessPlayback(
                 colorInfo = format.colorInfo,
                 sampleMimeType = format.sampleMimeType,
@@ -571,7 +589,7 @@ class Media3PlaybackEngine @Inject constructor(
         _state.update { s ->
             val currentStats = s.stats
             val nextAssessment = hdrInspector.assessPlayback(
-                colorInfo = null,
+                colorInfo = lastVideoColorInfo,
                 sampleMimeType = currentStats.videoCodec,
                 codecs = currentStats.profile,
                 forceSdrToneMap = mode == HdrOutputMode.SDR_TONE_MAP

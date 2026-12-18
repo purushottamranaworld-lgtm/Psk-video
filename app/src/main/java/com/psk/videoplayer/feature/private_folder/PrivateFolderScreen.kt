@@ -1,11 +1,14 @@
 package com.psk.videoplayer.feature.private_folder
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Restore
@@ -46,8 +50,11 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.psk.videoplayer.MainViewModel
 import com.psk.videoplayer.core.common.Formatters
+import com.psk.videoplayer.core.database.entity.PrivateMediaEntity
 import com.psk.videoplayer.core.designsystem.PskEmptyState
+import com.psk.videoplayer.core.security.VaultOperationState
 import kotlinx.coroutines.launch
+import kotlin.math.ceil
 
 @Composable
 fun PrivateFolderScreen(
@@ -60,7 +67,19 @@ fun PrivateFolderScreen(
     val privateItems by viewModel.privateMedia.collectAsStateWithLifecycle()
     var unlocked by remember { mutableStateOf(false) }
     var pinInput by remember { mutableStateOf("") }
+    var verifying by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    var pendingRestoreItem by remember { mutableStateOf<PrivateMediaEntity?>(null) }
+
+    val restoreDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("*/*")
+    ) { destUri ->
+        val item = pendingRestoreItem
+        pendingRestoreItem = null
+        if (item != null && destUri != null) {
+            viewModel.restoreFromPrivateVault(item, destinationUri = destUri)
+        }
+    }
 
     val biometricAvailable = remember(context) {
         val mgr = BiometricManager.from(context)
@@ -142,7 +161,7 @@ fun PrivateFolderScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Files moved here are encrypted with AES-256-GCM backed by Android Keystore and excluded from public thumbnails and notifications.",
+                    text = "Files encrypted here use AES-256-GCM backed by device-bound Android Keystore keys (excluded from cloud backup and device transfer). Your PIN is protected with salted PBKDF2-HMAC-SHA256.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -150,9 +169,10 @@ fun PrivateFolderScreen(
                 OutlinedTextField(
                     value = pinInput,
                     onValueChange = { pinInput = it; errorMsg = null },
-                    label = { Text("4+ digit PIN") },
+                    label = { Text("4+ character PIN") },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
+                    enabled = !verifying,
                     modifier = Modifier.fillMaxWidth()
                 )
                 errorMsg?.let {
@@ -161,25 +181,48 @@ fun PrivateFolderScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 Button(
+                    enabled = !verifying,
                     onClick = {
                         if (!hasPin) {
-                            if (pinInput.length < 4) {
-                                errorMsg = "PIN must be at least 4 characters."
+                            val validationError = viewModel.validatePrivatePin(pinInput)
+                            if (validationError != null) {
+                                errorMsg = validationError
                             } else {
                                 viewModel.setPrivatePin(pinInput)
                                 unlocked = true
+                                pinInput = ""
                             }
                         } else {
-                            if (viewModel.verifyPrivatePin(pinInput)) {
-                                unlocked = true
-                            } else {
-                                errorMsg = "Incorrect PIN."
+                            verifying = true
+                            errorMsg = null
+                            scope.launch {
+                                val res = viewModel.verifyPrivatePinWithThrottling(pinInput)
+                                verifying = false
+                                when {
+                                    res.isValid -> {
+                                        unlocked = true
+                                        pinInput = ""
+                                    }
+                                    res.isLockedOut -> {
+                                        val sec = ceil(res.remainingLockoutMs / 1000.0).toInt().coerceAtLeast(1)
+                                        errorMsg = "Too many incorrect attempts. Try again in ${sec}s."
+                                    }
+                                    else -> {
+                                        errorMsg = "Incorrect PIN."
+                                    }
+                                }
                             }
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (hasPin) "Unlock Vault" else "Set PIN & Unlock")
+                    Text(
+                        when {
+                            verifying -> "Verifying..."
+                            hasPin -> "Unlock Vault"
+                            else -> "Set PIN & Unlock"
+                        }
+                    )
                 }
 
                 if (hasPin && prefs.biometricVaultEnabled && biometricAvailable) {
@@ -212,20 +255,47 @@ fun PrivateFolderScreen(
             if (privateItems.isEmpty()) {
                 PskEmptyState(
                     title = "Private Vault is empty",
-                    subtitle = "Move any video here from Video Details or Multi-Selection to encrypt it with AES-256-GCM.",
+                    subtitle = "Encrypt any video from Video Details or Multi-Selection. Originals remain untouched until you confirm deletion.",
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
                 LazyColumn(contentPadding = PaddingValues(16.dp)) {
                     items(privateItems, key = { it.vaultId }) { item ->
+                        val statusLabel = when {
+                            item.operationState == VaultOperationState.RESTORE_PENDING -> "Restore pending"
+                            item.operationState == VaultOperationState.FAILED -> "Last action failed — vault copy safe"
+                            item.sourceDeleted -> "Moved (original deleted)"
+                            else -> "Encrypted copy saved — original kept"
+                        }
                         ListItem(
                             headlineContent = { Text(item.originalDisplayName) },
                             supportingContent = {
-                                Text("${Formatters.formatDuration(item.durationMs)} • ${Formatters.formatFileSize(item.fileSizeBytes)} • AES-256-GCM")
+                                Text(
+                                    "${Formatters.formatDuration(item.durationMs)} • ${Formatters.formatFileSize(item.fileSizeBytes)} • AES-256-GCM\n$statusLabel"
+                                )
                             },
                             trailingContent = {
-                                IconButton(onClick = { viewModel.restoreFromPrivateVault(item) }) {
-                                    Icon(Icons.Rounded.Restore, contentDescription = "Restore from vault")
+                                Row {
+                                    if (!item.sourceDeleted) {
+                                        IconButton(onClick = { viewModel.requestDeleteVaultSource(item) }) {
+                                            Icon(
+                                                Icons.Rounded.DeleteOutline,
+                                                contentDescription = "Delete original copy from gallery"
+                                            )
+                                        }
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            if (item.sourceDeleted) {
+                                                pendingRestoreItem = item
+                                                restoreDocumentLauncher.launch(item.originalDisplayName)
+                                            } else {
+                                                viewModel.restoreFromPrivateVault(item)
+                                            }
+                                        }
+                                    ) {
+                                        Icon(Icons.Rounded.Restore, contentDescription = "Restore from vault")
+                                    }
                                 }
                             },
                             modifier = Modifier.clickable { viewModel.playPrivateVaultItem(item) }

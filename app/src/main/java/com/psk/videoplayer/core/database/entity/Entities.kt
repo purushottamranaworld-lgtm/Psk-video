@@ -252,5 +252,8 @@ data class PrivateMediaEntity(
     val durationMs: Long,
     val fileSizeBytes: Long,
     val mimeType: String,
-    val addedAt: Long
+    val addedAt: Long,
+    val operationState: String = "COMPLETED", // ENCRYPTING, VERIFYING, AWAITING_SOURCE_DELETE, COMPLETED, FAILED, RESTORE_PENDING
+    val contentSha256: String = "",
+    val sourceDeleted: Boolean = false
 )

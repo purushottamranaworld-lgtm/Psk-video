@@ -15,6 +15,84 @@ data class CodecDecoderInfo(
     val isVendor: Boolean
 )
 
+data class DecoderSelectionResult<T>(
+    val selectedCodecs: List<T>,
+    val requestedMode: DecoderMode,
+    val effectiveMode: DecoderMode,
+    val fallbackUsed: Boolean,
+    val explanation: String?
+)
+
+/**
+ * Pure decoder selection planner that never silently masks a missing decoder category.
+ */
+object DecoderSelector {
+    fun <T> select(
+        codecInfos: List<T>,
+        requestedMode: DecoderMode,
+        isHardware: (T) -> Boolean
+    ): DecoderSelectionResult<T> {
+        if (codecInfos.isEmpty()) {
+            return DecoderSelectionResult(
+                selectedCodecs = emptyList(),
+                requestedMode = requestedMode,
+                effectiveMode = DecoderMode.AUTO,
+                fallbackUsed = requestedMode != DecoderMode.AUTO,
+                explanation = "No matching video decoders reported by device."
+            )
+        }
+        return when (requestedMode) {
+            DecoderMode.AUTO -> DecoderSelectionResult(
+                selectedCodecs = codecInfos,
+                requestedMode = DecoderMode.AUTO,
+                effectiveMode = DecoderMode.AUTO,
+                fallbackUsed = false,
+                explanation = null
+            )
+            DecoderMode.HARDWARE -> {
+                val hw = codecInfos.filter(isHardware)
+                if (hw.isNotEmpty()) {
+                    DecoderSelectionResult(
+                        selectedCodecs = hw,
+                        requestedMode = DecoderMode.HARDWARE,
+                        effectiveMode = DecoderMode.HARDWARE,
+                        fallbackUsed = false,
+                        explanation = null
+                    )
+                } else {
+                    DecoderSelectionResult(
+                        selectedCodecs = codecInfos,
+                        requestedMode = DecoderMode.HARDWARE,
+                        effectiveMode = DecoderMode.SOFTWARE,
+                        fallbackUsed = true,
+                        explanation = "No hardware decoder available for this format; falling back to software decoding."
+                    )
+                }
+            }
+            DecoderMode.SOFTWARE -> {
+                val sw = codecInfos.filter { !isHardware(it) }
+                if (sw.isNotEmpty()) {
+                    DecoderSelectionResult(
+                        selectedCodecs = sw,
+                        requestedMode = DecoderMode.SOFTWARE,
+                        effectiveMode = DecoderMode.SOFTWARE,
+                        fallbackUsed = false,
+                        explanation = null
+                    )
+                } else {
+                    DecoderSelectionResult(
+                        selectedCodecs = codecInfos,
+                        requestedMode = DecoderMode.SOFTWARE,
+                        effectiveMode = DecoderMode.HARDWARE,
+                        fallbackUsed = true,
+                        explanation = "No software decoder available for this format; falling back to hardware decoding."
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Singleton
 class DecoderManager @Inject constructor() {
 
@@ -50,19 +128,8 @@ class DecoderManager @Inject constructor() {
     fun selectDecoderInfosForMime(
         codecInfos: List<MediaCodecInfo>,
         mode: DecoderMode
-    ): List<MediaCodecInfo> {
-        return when (mode) {
-            DecoderMode.AUTO -> codecInfos
-            DecoderMode.HARDWARE -> {
-                val hw = codecInfos.filter { isHardwareCodec(it) }
-                hw.ifEmpty { codecInfos }
-            }
-            DecoderMode.SOFTWARE -> {
-                val sw = codecInfos.filter { !isHardwareCodec(it) }
-                sw.ifEmpty { codecInfos }
-            }
-        }
-    }
+    ): DecoderSelectionResult<MediaCodecInfo> =
+        DecoderSelector.select(codecInfos, mode) { isHardwareCodec(it) }
 
     fun isHardwareCodec(info: MediaCodecInfo): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

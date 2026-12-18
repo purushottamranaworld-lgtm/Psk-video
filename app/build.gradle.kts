@@ -30,6 +30,14 @@ android {
         targetSdk = 37
         versionCode = (System.getenv("PSK_BUILD_NUMBER")?.toIntOrNull()) ?: 1
         versionName = System.getenv("PSK_VERSION_NAME") ?: "1.1.0"
+        val buildCommitSha = (System.getenv("BUILD_COMMIT_SHA") ?: "local")
+            .replace("\"", "")
+            .take(40)
+        val buildRunNumber = (System.getenv("BUILD_RUN_NUMBER") ?: "0")
+            .replace("\"", "")
+            .take(20)
+        buildConfigField("String", "BUILD_COMMIT_SHA", "\"$buildCommitSha\"")
+        buildConfigField("String", "BUILD_RUN_NUMBER", "\"$buildRunNumber\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

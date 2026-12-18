@@ -1,5 +1,6 @@
 package com.psk.videoplayer.data.network
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -7,6 +8,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.IOException
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -66,7 +68,11 @@ class OnlineMetadataClient @Inject constructor() {
                     if (!resp.isSuccessful) {
                         return@withContext Result.failure(IllegalStateException("Metadata service HTTP ${resp.code}"))
                     }
-                    val parsed = json.decodeFromString<OmdbResponse>(resp.body?.string().orEmpty())
+                    val rawBody = resp.body?.string().orEmpty()
+                    if (rawBody.length > 1024 * 1024) {
+                        throw IOException("Metadata service response exceeded size limit.")
+                    }
+                    val parsed = json.decodeFromString<OmdbResponse>(rawBody)
                     if (parsed.response != "True" || parsed.title.isNullOrBlank()) {
                         return@withContext Result.failure(
                             IllegalStateException(parsed.error ?: "No matching metadata found.")
@@ -84,8 +90,10 @@ class OnlineMetadataClient @Inject constructor() {
                         )
                     )
                 }
-            } catch (t: Throwable) {
-                Result.failure(t)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                Result.failure(e)
             }
         }
 }

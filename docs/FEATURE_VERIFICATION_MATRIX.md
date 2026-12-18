@@ -1,48 +1,40 @@
 # PSK Video Player — Feature Verification Matrix
 
+**Version:** `1.1.0` | **Package:** `com.psk.videoplayer` | **Updated:** 2026-12-18
+
 ## Verification Status Legend
 - **NOT STARTED**: No implementation exists
 - **IN PROGRESS**: Work is underway
-- **IMPLEMENTED**: Native Kotlin/Compose/Android source implementation exists in workspace (not yet compiled in CI)
-- **CI VERIFIED**: Compiled, linted, unit-tested, and packaged in GitHub Actions
+- **IMPLEMENTED**: Source implementation exists in workspace (not yet compiled in CI for native Android)
+- **CI VERIFIED**: Compiled, linted, tested, and packaged in GitHub Actions
 - **DEVICE VERIFIED**: Verified on actual Android device/emulator
-- **BLOCKED**: External dependency/configuration prevents completion
-- **NOT SUPPORTED**: Hardware/OS cannot support the feature
+- **BLOCKED**: External dependency/secret/hardware required
+- **NOT SUPPORTED**: Not supported by current pipeline or device hardware
+
+> Note: Web PWA test results verify only the React/Vite PWA (`src/`). They are **never** counted as proof that native Android Kotlin/Media3 code compiles or works on a device.
 
 ---
 
-| Section | Feature / Requirement | Target Source Module(s) / Files | Status | Notes |
-|---|---|---|---|---|
-| 0–4 | Native Kotlin + Compose + Media3 + Hilt + Room Architecture | `build.gradle.kts`, `app/build.gradle.kts`, `PskApplication.kt` | IMPLEMENTED | Single `:app` Gradle module with clean layered packages (`core/`, `data/`, `playback/`, `feature/`) |
-| 6 | 5-Tab Adaptive Navigation + Tablet Rail + Mini-Player | `core/navigation/PskAppShell.kt`, `feature/player/MiniPlayerBar.kt` | IMPLEMENTED | Home, Videos, Folders, Online & Network, Settings |
-| 7 | 5-Screen First-Launch Onboarding + SAF + Partial Access | `feature/onboarding/OnboardingScreen.kt`, `core/permissions/PermissionManager.kt` | IMPLEMENTED | Persists completion in DataStore; handles Android 14+ partial media access |
-| 8 | Home Dashboard (Customizable Ordered Sections, Quick Actions, Resume) | `feature/home/HomeScreen.kt` | IMPLEMENTED | Reorderable sections persisted in DataStore + video quick-action modal sheet |
-| 9 | Video Library (All, Collections, Series Seasons/Episodes, Shorts, Multi-select) | `feature/videos/VideosScreen.kt` | IMPLEMENTED | Distinguishes library removal from file deletion; manual Movie/Series Season-Episode organization |
-| 10 | Folder Browser (Internal, SAF Selected, Search, Sort, Excluded Manager) | `feature/folders/FoldersScreen.kt`, `core/storage/SafStorageManager.kt` | IMPLEMENTED | Persists SAF tree URI permissions + excluded folder restore dialog |
-| 11 | Full-Screen Landscape-First Player + Auto-Hide Overlay | `feature/player/PlayerScreen.kt`, `PlayerActivity.kt` | IMPLEMENTED | Customizable toolbar buttons, buffering HUD, seek preview thumbnail |
-| 12 | Advanced Gesture Engine (Brightness, Volume, Seek, Double-Tap, Long-Press 2x, 2-Finger Lock) | `feature/player/PlayerGestureLayer.kt` | IMPLEMENTED | Window brightness vs AudioManager volume; configurable sensitivity/intervals |
-| 13 | Playback Speed Studio (0.25x–4.0x, Custom, Long-Press Boost, Pitch, Per-Video) | `feature/player/PlayerStudios.kt`, `Media3PlaybackEngine.kt` | IMPLEMENTED | Applies `PlaybackParameters` to ExoPlayer |
-| 14 | PSK Screen Lock (Button, Swipe/Long-Press Unlock, Child Lock, Keep Awake) | `feature/player/PlayerLockOverlay.kt` | IMPLEMENTED | Does not block system nav/emergency controls |
-| 15 | Rotation & Orientation Engine (9 Modes, Auto-Landscape, Rotate L/R, Lock) | `core/common/OrientationController.kt` | IMPLEMENTED | Uses `Activity.requestedOrientation` safely |
-| 16 | Aspect Ratio, Zoom & Display Modes (11 Modes, Pinch/Pan/Double-Tap Zoom) | `feature/player/PlayerStudios.kt`, `PlayerVideoSurface.kt` | IMPLEMENTED | Maps to Media3 `AspectRatioFrameLayout` + Compose `graphicsLayer` transform |
-| 17 | HDR, Frame Rate & Video Quality Studio | `core/hdr/HdrCapabilityInspector.kt`, `FrameRateController.kt`, `PlayerStudios.kt` | IMPLEMENTED | Inspects `Display.HdrCapabilities`, applies API 30+ `Surface.setFrameRate`, honest tone-map note |
-| 18 | Subtitle Studio (SRT/ASS/SSA/VTT/TTML, Auto-Match, SAF Import, OpenSubtitles, LibreTranslate, Sync, Style) | `core/subtitles/`, `feature/player/PlayerStudios.kt` | IMPLEMENTED | Optional OpenSubtitles & LibreTranslate using user-configured free endpoints/keys |
-| 19 | Audio Track Studio (Multi-Audio, Delay, Stereo L/R Balance, Channel Info, Gain) | `feature/player/PlayerStudios.kt`, `AudioDelayProcessor.kt`, `ChannelBalanceAudioProcessor.kt` | IMPLEMENTED | Real `DefaultTrackSelector` + PCM `AudioProcessor` delay & stereo balance |
-| 20 | Decoder Studio (Auto, Hardware, Software, Info, Error Recovery) | `core/decoder/DecoderManager.kt`, `feature/player/PlayerStudios.kt` | IMPLEMENTED | Inspects `MediaCodecList`; guarded single-fallback recovery |
-| 21 | Advanced Timeline (Elapsed/Remaining, Bookmark & Intro/Outro Markers, Seek Preview, Frame Step) | `feature/player/PlayerScreen.kt`, `core/artwork/ThumbnailEngine.kt` | IMPLEMENTED | Visual timeline markers, Skip Intro / Next Video overlays, async frame preview |
-| 22 | Bookmarks & Playback History (CRUD, Edit, Intro/Outro Markers, Copy Export) | `feature/player/PlayerStudios.kt`, `data/repository/LibraryRepository.kt` | IMPLEMENTED | Local Room persistence + clipboard/JSON export |
-| 23 | Playlists & Collections (CRUD, Reorder, Duplicate, Shuffle, M3U Export/Import) | `feature/playlists/PlaylistDetailScreen.kt`, `data/backup/LibraryBackupManager.kt` | IMPLEMENTED | SAF M3U export/import + JSON full backup/restore |
-| 24–25 | PiP, In-App Floating Player, Background Audio (`MediaSessionService`) | `playback/service/PskMediaSessionService.kt`, `feature/floating_player/InAppFloatingPlayer.kt` | IMPLEMENTED | Real `MediaSessionService`, Android PiP API, draggable in-app window |
-| 26 | Casting & External Display (`MediaRouter`, Capability Check) | `feature/casting/CastManager.kt`, `feature/player/PlayerStudios.kt` | IMPLEMENTED | Uses Android `MediaRouter` + external display awareness |
-| 27–28 | Online & Network (HTTP/HLS/DASH/RTSP + Basic Auth, WebDAV Browser, Encrypted Shares, Optional OMDb) | `feature/online/OnlineScreen.kt`, `data/network/WebDavClient.kt`, `OnlineMetadataClient.kt`, `CredentialVault.kt` | IMPLEMENTED | Keystore AES-256-GCM credentials + OkHttp WebDAV PROPFIND + Media3 auth header injection |
-| 29 | Private Folder (AES-256-GCM + Android Keystore + BiometricPrompt/PIN) | `core/security/PrivateVaultManager.kt`, `feature/private_folder/PrivateFolderScreen.kt` | IMPLEMENTED | `AppCompatActivity` + `BiometricPrompt` + AES-256-GCM encryption |
-| 30 | Video Details & File Operations (Info, Rename, Share, Delete, Organize, Metadata) | `feature/video_details/VideoDetailsScreen.kt` | IMPLEMENTED | `MediaStore.createDeleteRequest`, `DocumentFile`, `FileProvider`, manual metadata & Series editor |
-| 31 | Global Search (Debounced Room Indexed Query, History) | `feature/search/SearchScreen.kt` | IMPLEMENTED | No storage rescan on keystroke |
-| 32 | Incremental Video Scanner (MediaStore + SAF + WorkManager) | `data/scanner/MediaScanner.kt`, `LibraryScanWorker.kt` | IMPLEMENTED | Incremental delta updates; cancellable; error tracking |
-| 35 | Thumbnails & Poster Engine (Async, LRU Cache, Embedded Art, Custom Poster) | `core/artwork/ThumbnailEngine.kt` | IMPLEMENTED | Coil `ImageLoader` + bounded disk/memory cache |
-| 36 | Auto-Next & End-of-Video Behaviour (7 Modes + Countdown Overlay) | `feature/player/PlayerViewModel.kt`, `PlayerScreen.kt` | IMPLEMENTED | Configurable delay, cancel, play now |
-| 37 | Complete Settings System (Backup/Restore, Clear Data, Licenses, Privacy, All Controls) | `feature/settings/SettingsScreen.kt`, `core/datastore/PskPreferences.kt` | IMPLEMENTED | Every toggle/slider persists to DataStore; JSON backup/restore via SAF |
-| 38–39 | PSK Design System & Tablet Adaptive Layout | `core/designsystem/Theme.kt`, `WindowSizeClass` | IMPLEMENTED | AMOLED, Dark, Light, System, Dynamic Color, Custom Accent |
-| 42–43 | Accessibility, i18n Strings, Room Database (17 Entities, Migration) | `res/values/strings.xml`, `core/database/PskDatabase.kt` | IMPLEMENTED | TalkBack `contentDescription` on all controls; schema export enabled |
-| 45 | Unit & Instrumentation Tests | `app/src/test/`, `app/src/androidTest/` | IMPLEMENTED | 6 unit test suites + 2 instrumentation test classes |
-| 46 | GitHub Actions CI/CD (APK, Signed Release APK, Signed AAB, Verification) | `.github/workflows/android-release.yml` | IMPLEMENTED | Runs unit tests, Lint, Debug/Release APK, Release AAB, checksums & signing verify |
+| Area | Feature / Requirement | Android Status | Web PWA Status | Unit / Test Coverage | CI / Device Notes |
+|---|---|---|---|---|---|
+| Build & CI | SDK 37 (`sdkmanager --list --channel=0`), AGP 9.5.3, Gradle 9.6.0, Kotlin 2.4.21, JDK 21, `PIPESTATUS[1]` | IMPLEMENTED | N/A | `androidPreflight.test.ts`, `pwaAndSampleMedia.test.ts` | Pending GitHub Actions runner check for `platforms;android-37` availability |
+| Release Signing | Keystore validation (`ValidateKey.java`), `apksigner`/`jarsigner`, provenance (`BUILD_COMMIT_SHA`, unique names), explicit unsigned naming | BLOCKED (secrets) | N/A | Static CI assertions | Requires repo signing secrets for signed release APK/AAB & GitHub Release publish |
+| Private Vault Security | Salted PBKDF2-HMAC-SHA256 PIN (`310k` iter), legacy SHA-256 migration, temporary cooldown throttling, two-phase verified AES-256-GCM encrypt, user-confirmed delete, genuine decrypt-and-restore | IMPLEMENTED | IMPLEMENTED (demo/local) | `VaultSecurityAndPinTest` | Room `version = 2` (`MIGRATION_1_2`); physical Keystore test pending device |
+| Backup & Credentials | Exclude `private_vault/`, `psk_network_shares.json`, `psk_preferences.preferences_pb`, `psk_video_player.db`; atomic writes; explicit decrypt errors | IMPLEMENTED | N/A | `CredentialVaultTest`, `pwaAndSampleMedia.test.ts` | Device-bound Keystore limitation documented |
+| Video Clip Trimmer | Fast stream-copy trim aligned to preceding keyframe, preserves `MediaFlagConverter`, transactional MediaStore cleanup, bounded buffers, unique temp names, cancellation | IMPLEMENTED | N/A | `MediaFlagConverterTest`, `TrimmerAndScannerSafetyTest` | Frame-accurate arbitrary-timestamp re-encode trim: **NOT SUPPORTED** |
+| Cancellation Safety | All 17 `catch (Throwable)` blocks removed; `CancellationException` cleaned up & rethrown | IMPLEMENTED | N/A | `TrimmerAndScannerSafetyTest` | Verified zero remaining `catch (.*Throwable)` via grep |
+| Media Scanner | Single-flight `Mutex`, `NonCancellable` `CANCELLED`/`FAILED`/`COMPLETED` DB status, partial-permission reconciliation guard | IMPLEMENTED | N/A | `TrimmerAndScannerSafetyTest` | Physical MediaStore/SAF permission test pending device |
+| HDR & Tone Mapping | `ToneMappingStatus` (`ACTIVE`, `REQUESTED_NOT_CONFIRMED`, `UNSUPPORTED`, `NOT_REQUIRED`, `UNKNOWN`); explicit HDR10+ detection; Dolby Vision path check | IMPLEMENTED | N/A | `BackupSerializationAndHdrTest` | Physical HDR panel verification pending device |
+| Decoder Studio | Explicit `DecoderSelectionResult` reporting requested vs effective HW/SW mode and fallback reason | IMPLEMENTED | N/A | `DecoderThumbnailAndNetworkTest` | Physical `MediaCodec` behavior pending device |
+| Thumbnail Engine | Byte-bounded `24 MiB` `LruCache` (`sizeOf` in KiB), pre-O-MR1 downscaling, in-flight scrubbing deduplication, Coil disk cache preserved | IMPLEMENTED | N/A | `DecoderThumbnailAndNetworkTest` | Memory profiling pending device |
+| Network & Cleartext Policy | Strict scheme+host+port `OriginAuthMatcher`, per-hop redirect auth stripping, WebDAV redirect blocking, cleartext HTTP warning dialog, URL validation | IMPLEMENTED | IMPLEMENTED | `DecoderThumbnailAndNetworkTest`, `WebDavParserAndM3uTest` | `usesCleartextTraffic="true"` kept intentionally for user LAN/HTTP streams |
+| Optional Subtitles & Metadata | Coroutine `Mutex` + `delay` rate limit (no `Thread.sleep`), bounded sizes, path-traversal sanitization, HTTPS download enforcement | IMPLEMENTED | IMPLEMENTED | `DecoderThumbnailAndNetworkTest`, `subtitles.test.ts` | User-triggered only; zero hardcoded keys |
+| Dependency Hygiene | Removed unused `@google/genai`, `dotenv`, `express`, `@types/express`; updated `bun.lock` | N/A | CI VERIFIED (local Bun) | `bun install --frozen-lockfile` | 100% free, ad-free, offline-first |
+| Playback Core & UI | Media3 `1.11.1`, Compose BOM `2026.12.00`, gestures, lock, speed, EQ, PiP, `MediaSessionService`, playlists, search, themes | IMPLEMENTED | IMPLEMENTED | 13 Android unit classes, 2 instrumentation classes, 9 web test files | Native Android compile/lint/APK/AAB pending GitHub Actions |
+
+---
+
+## Test Count Summary
+- **Native Android Unit Tests (`app/src/test/`):** 13 classes (not executed locally — no JDK/Gradle/Android SDK in container).
+- **Native Android Instrumentation Tests (`app/src/androidTest/`):** 2 classes (`AppContextTest`, `PskComposeSmokeTest`).
+- **Web PWA Vitest Files (`src/__tests__/`):** 9 files (executed locally via Vitest).

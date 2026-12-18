@@ -45,7 +45,7 @@ import com.psk.videoplayer.core.database.entity.VideoPreferenceEntity
         ScanRecordEntity::class,
         PrivateMediaEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class PskDatabase : RoomDatabase() {
@@ -58,7 +58,10 @@ abstract class PskDatabase : RoomDatabase() {
 
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                // Reserved additive migration path preserving user progress and library records.
+                // Non-destructive additive migration tracking two-phase Private Vault states.
+                db.execSQL("ALTER TABLE private_media ADD COLUMN operationState TEXT NOT NULL DEFAULT 'COMPLETED'")
+                db.execSQL("ALTER TABLE private_media ADD COLUMN contentSha256 TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE private_media ADD COLUMN sourceDeleted INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

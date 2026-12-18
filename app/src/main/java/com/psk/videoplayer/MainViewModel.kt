@@ -23,7 +23,10 @@ import com.psk.videoplayer.core.permissions.MediaAccessLevel
 import com.psk.videoplayer.core.permissions.PermissionManager
 import com.psk.videoplayer.core.security.CredentialVault
 import com.psk.videoplayer.core.security.NetworkShareConfig
+import com.psk.videoplayer.core.security.PinThrottlePolicy
+import com.psk.videoplayer.core.security.PinVerificationResult
 import com.psk.videoplayer.core.security.PrivateVaultManager
+import com.psk.videoplayer.core.security.VaultPinHasher
 import com.psk.videoplayer.core.storage.FileOperationResult
 import com.psk.videoplayer.core.storage.SafStorageManager
 import com.psk.videoplayer.core.subtitles.OnlineSubtitleResult
@@ -151,11 +154,65 @@ class MainViewModel @Inject constructor(
     val privateMedia: StateFlow<List<PrivateMediaEntity>> = libraryRepository.observePrivateMedia()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    fun restoreFromPrivateVault(item: PrivateMediaEntity) {
+    fun restoreFromPrivateVault(item: PrivateMediaEntity, destinationUri: Uri? = null) {
         viewModelScope.launch {
-            privateVaultManager.restoreFromVault(item)
-                .onSuccess { _events.emit(MainUiEvent.ShowMessage("Restored to library")) }
-                .onFailure { _events.emit(MainUiEvent.ShowMessage(it.localizedMessage ?: "Restore failed")) }
+            privateVaultManager.restoreFromVault(item, destinationUri)
+                .onSuccess {
+                    val msg = if (destinationUri != null) {
+                        "Decrypted and restored to selected location"
+                    } else {
+                        "Verified and restored to library"
+                    }
+                    _events.emit(MainUiEvent.ShowMessage(msg))
+                }
+                .onFailure {
+                    _events.emit(MainUiEvent.ShowMessage(it.localizedMessage ?: "Restore failed — encrypted vault copy kept safely"))
+                }
+        }
+    }
+
+    fun requestDeleteVaultSource(item: PrivateMediaEntity) {
+        viewModelScope.launch {
+            val video = allVideos.value.firstOrNull { it.mediaId == item.originalMediaId }
+            if (video == null) {
+                val uri = Uri.parse(item.originalUri)
+                when (val res = safStorageManager.deleteUri(uri)) {
+                    is FileOperationResult.RequiresUserConsent -> {
+                        _events.emit(MainUiEvent.LaunchIntentSender(res.intentSender))
+                        _events.emit(MainUiEvent.ShowMessage("Confirm deletion prompt to finish moving out of public gallery."))
+                    }
+                    is FileOperationResult.Error -> {
+                        privateVaultManager.markSourceKept(item.vaultId)
+                        _events.emit(MainUiEvent.ShowMessage("Original kept: ${res.message}"))
+                    }
+                    FileOperationResult.Success -> {
+                        privateVaultManager.completeSourceDeletion(item.vaultId)
+                        _events.emit(MainUiEvent.ShowMessage("Original deleted. Video is now stored only in Private Vault."))
+                    }
+                }
+                return@launch
+            }
+            when (val res = libraryRepository.deletePhysicalFile(video)) {
+                is FileOperationResult.RequiresUserConsent -> {
+                    _events.emit(MainUiEvent.LaunchIntentSender(res.intentSender))
+                    _events.emit(MainUiEvent.ShowMessage("Confirm deletion prompt to finish moving out of public gallery."))
+                }
+                is FileOperationResult.Error -> {
+                    privateVaultManager.markSourceKept(item.vaultId)
+                    _events.emit(MainUiEvent.ShowMessage("Original kept: ${res.message}"))
+                }
+                FileOperationResult.Success -> {
+                    privateVaultManager.completeSourceDeletion(item.vaultId)
+                    _events.emit(MainUiEvent.ShowMessage("Moved to Private Vault (original removed)."))
+                }
+            }
+        }
+    }
+
+    fun markVaultSourceDeleted(vaultId: String) {
+        viewModelScope.launch {
+            privateVaultManager.completeSourceDeletion(vaultId)
+            _events.emit(MainUiEvent.ShowMessage("Private Vault move completed (original deleted)."))
         }
     }
 
@@ -291,11 +348,19 @@ class MainViewModel @Inject constructor(
     ) {
         val trimmed = url.trim()
         if (trimmed.isEmpty()) return
+        val scheme = runCatching { Uri.parse(trimmed).scheme?.lowercase(java.util.Locale.ROOT) }.getOrNull()
+        val allowedSchemes = setOf("http", "https", "rtsp", "rtsps", "content", "file")
+        if (scheme == null || scheme !in allowedSchemes) {
+            viewModelScope.launch {
+                _events.emit(MainUiEvent.ShowMessage("Unsupported stream URL scheme. Use http, https, rtsp, content, or file."))
+            }
+            return
+        }
         val protocol = when {
-            trimmed.startsWith("rtsp", true) -> "RTSP"
+            scheme == "rtsp" || scheme == "rtsps" -> "RTSP"
             trimmed.contains(".m3u8", true) -> "HLS"
             trimmed.contains(".mpd", true) -> "DASH"
-            trimmed.startsWith("https", true) -> "HTTPS"
+            scheme == "https" -> "HTTPS"
             else -> "HTTP"
         }
         val authHeader = if (username.isNotBlank()) Credentials.basic(username, password) else null
@@ -360,7 +425,13 @@ class MainViewModel @Inject constructor(
     fun moveToPrivateVault(video: VideoEntity) {
         viewModelScope.launch {
             privateVaultManager.encryptToVault(video)
-                .onSuccess { _events.emit(MainUiEvent.ShowMessage("Encrypted into Private Vault")) }
+                .onSuccess {
+                    _events.emit(
+                        MainUiEvent.ShowMessage(
+                            "Encrypted copy verified in Private Vault. Open Private Vault to delete the original or keep both."
+                        )
+                    )
+                }
                 .onFailure { _events.emit(MainUiEvent.ShowMessage(it.localizedMessage ?: "Encryption failed")) }
         }
     }
@@ -511,7 +582,12 @@ class MainViewModel @Inject constructor(
         _webDavCurrentUrl.value = url
         _webDavLoading.value = true
         viewModelScope.launch {
-            val password = withContext(Dispatchers.IO) { credentialVault.decryptPassword(share) }
+            val passwordResult = withContext(Dispatchers.IO) { credentialVault.decryptPasswordResult(share) }
+            val password = passwordResult.getOrElse { err ->
+                _webDavLoading.value = false
+                _events.emit(MainUiEvent.ShowMessage(err.localizedMessage ?: "Could not decrypt share credentials. Please edit and re-save this share."))
+                return@launch
+            }
             webDavClient.listDirectory(url, share.username, password)
                 .onSuccess { entries ->
                     _webDavEntries.value = entries
@@ -532,7 +608,11 @@ class MainViewModel @Inject constructor(
 
     fun playWebDavEntry(share: NetworkShareConfig, entry: WebDavEntry) {
         viewModelScope.launch {
-            val password = withContext(Dispatchers.IO) { credentialVault.decryptPassword(share) }
+            val passwordResult = withContext(Dispatchers.IO) { credentialVault.decryptPasswordResult(share) }
+            val password = passwordResult.getOrElse { err ->
+                _events.emit(MainUiEvent.ShowMessage(err.localizedMessage ?: "Could not decrypt share credentials. Please edit and re-save this share."))
+                return@launch
+            }
             playNetworkStream(
                 url = entry.url,
                 title = entry.name.substringBeforeLast('.'),
@@ -655,9 +735,44 @@ class MainViewModel @Inject constructor(
     }
 
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { preferencesRepository.setThemeMode(mode) }
+
+    fun validatePrivatePin(pin: String): String? = VaultPinHasher.validatePin(pin)
+
     fun setPrivatePin(pin: String) = viewModelScope.launch {
-        preferencesRepository.setPrivatePinHash(privateVaultManager.hashPin(pin))
+        val hashed = withContext(Dispatchers.Default) { privateVaultManager.hashPin(pin) }
+        preferencesRepository.setPrivatePinHash(hashed)
     }
+
+    suspend fun verifyPrivatePinWithThrottling(pin: String): PinVerificationResult {
+        val prefs = preferences.value
+        val now = System.currentTimeMillis()
+        val remaining = PinThrottlePolicy.remainingLockoutMs(prefs.privatePinLockoutUntilMs, now)
+        if (remaining > 0L) {
+            return PinVerificationResult(
+                isValid = false,
+                isLockedOut = true,
+                remainingLockoutMs = remaining
+            )
+        }
+        val result = withContext(Dispatchers.Default) {
+            privateVaultManager.verifyPinWithMigration(pin, prefs.privatePinHash)
+        }
+        if (result.isValid) {
+            if (result.migratedHash != null) {
+                preferencesRepository.setPrivatePinHash(result.migratedHash)
+            } else if (prefs.privatePinFailedAttempts > 0 || prefs.privatePinLockoutUntilMs > 0L) {
+                preferencesRepository.resetPrivatePinLockout()
+            }
+            return result
+        }
+        val update = PinThrottlePolicy.recordFailure(prefs.privatePinFailedAttempts, now)
+        preferencesRepository.setPrivatePinLockoutState(update.failedAttempts, update.lockoutUntilMs)
+        return result.copy(
+            isLockedOut = update.lockoutDurationMs > 0L,
+            remainingLockoutMs = update.lockoutDurationMs
+        )
+    }
+
     fun verifyPrivatePin(pin: String): Boolean =
         privateVaultManager.verifyPin(pin, preferences.value.privatePinHash)
 

@@ -23,17 +23,31 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.coroutineContext
+
+/**
+ * Pure guard ensuring partial permissions, cancelled scans, or failed scans
+ * never delete existing library records from Room.
+ */
+object ScanReconciler {
+    fun shouldDeleteMissing(
+        accessLevel: MediaAccessLevel,
+        scanCancelled: Boolean,
+        hadErrors: Boolean
+    ): Boolean = accessLevel == MediaAccessLevel.FULL && !scanCancelled && !hadErrors
+}
 
 data class ScanProgressState(
     val isScanning: Boolean = false,
@@ -57,6 +71,8 @@ class MediaScanner @Inject constructor(
     private val _progress = MutableStateFlow(ScanProgressState())
     val progress: StateFlow<ScanProgressState> = _progress.asStateFlow()
 
+    private val scanMutex = Mutex()
+
     @Volatile
     private var activeJob: Job? = null
 
@@ -66,18 +82,32 @@ class MediaScanner @Inject constructor(
 
     suspend fun scanAll(forceFullMetadata: Boolean = false): Result<ScanProgressState> =
         withContext(Dispatchers.IO) {
+            if (!scanMutex.tryLock()) {
+                return@withContext Result.failure(IllegalStateException("A library scan is already in progress."))
+            }
+
             activeJob = coroutineContext[Job]
             val startedAt = System.currentTimeMillis()
-            val scanRecordId = mediaConfigDao.insertScanRecord(
-                ScanRecordEntity(
-                    startedAt = startedAt,
-                    completedAt = null,
-                    scannedFiles = 0,
-                    videosFound = 0,
-                    foldersFound = 0,
-                    status = "RUNNING"
+            val scanRecordId = try {
+                mediaConfigDao.insertScanRecord(
+                    ScanRecordEntity(
+                        startedAt = startedAt,
+                        completedAt = null,
+                        scannedFiles = 0,
+                        videosFound = 0,
+                        foldersFound = 0,
+                        status = "RUNNING"
+                    )
                 )
-            )
+            } catch (ce: CancellationException) {
+                scanMutex.unlock()
+                activeJob = null
+                throw ce
+            } catch (e: Exception) {
+                scanMutex.unlock()
+                activeJob = null
+                return@withContext Result.failure(e)
+            }
             _progress.value = ScanProgressState(isScanning = true)
 
             try {
@@ -89,7 +119,8 @@ class MediaScanner @Inject constructor(
                 var scannedFiles = 0
 
                 // 1. MediaStore incremental scan (when READ_MEDIA_VIDEO / partial / legacy granted)
-                if (permissionManager.mediaAccessLevel() != MediaAccessLevel.NONE) {
+                val accessLevel = permissionManager.mediaAccessLevel()
+                if (accessLevel != MediaAccessLevel.NONE) {
                     scanMediaStore(
                         existingById = existingById,
                         showHidden = prefs.showHiddenFiles,
@@ -130,10 +161,12 @@ class MediaScanner @Inject constructor(
                     )
                 }
 
-                // 3. Reconcile database incrementally (remove missing non-private videos)
+                // 3. Reconcile database incrementally (never delete on partial permission or cancelled scans)
                 val discoveredIds = discoveredVideos.map { it.mediaId }.toSet()
                 val removedIds = existingById.keys.filter { it !in discoveredIds }
-                if (removedIds.isNotEmpty() && permissionManager.mediaAccessLevel() == MediaAccessLevel.FULL) {
+                if (removedIds.isNotEmpty() &&
+                    ScanReconciler.shouldDeleteMissing(accessLevel, scanCancelled = !coroutineContext.isActive, hadErrors = false)
+                ) {
                     videoDao.deleteByIds(removedIds)
                 }
 
@@ -162,33 +195,38 @@ class MediaScanner @Inject constructor(
                 )
                 Result.success(finalState)
             } catch (ce: CancellationException) {
-                mediaConfigDao.updateScanRecord(
-                    id = scanRecordId,
-                    completedAt = System.currentTimeMillis(),
-                    scanned = _progress.value.scannedFiles,
-                    videos = _progress.value.videosFound,
-                    folders = _progress.value.foldersFound,
-                    status = "CANCELLED",
-                    error = null
-                )
+                withContext(NonCancellable) {
+                    mediaConfigDao.updateScanRecord(
+                        id = scanRecordId,
+                        completedAt = System.currentTimeMillis(),
+                        scanned = _progress.value.scannedFiles,
+                        videos = _progress.value.videosFound,
+                        folders = _progress.value.foldersFound,
+                        status = "CANCELLED",
+                        error = null
+                    )
+                }
                 _progress.value = _progress.value.copy(isScanning = false)
-                Result.failure(ce)
-            } catch (t: Throwable) {
-                val msg = t.localizedMessage ?: "Scanner failed"
+                throw ce
+            } catch (e: Exception) {
+                val msg = e.localizedMessage ?: "Scanner failed"
                 diagnostics.log("MediaScanner", msg)
-                mediaConfigDao.updateScanRecord(
-                    id = scanRecordId,
-                    completedAt = System.currentTimeMillis(),
-                    scanned = _progress.value.scannedFiles,
-                    videos = _progress.value.videosFound,
-                    folders = _progress.value.foldersFound,
-                    status = "FAILED",
-                    error = msg
-                )
+                withContext(NonCancellable) {
+                    mediaConfigDao.updateScanRecord(
+                        id = scanRecordId,
+                        completedAt = System.currentTimeMillis(),
+                        scanned = _progress.value.scannedFiles,
+                        videos = _progress.value.videosFound,
+                        folders = _progress.value.foldersFound,
+                        status = "FAILED",
+                        error = msg
+                    )
+                }
                 _progress.value = _progress.value.copy(isScanning = false, lastError = msg)
-                Result.failure(t)
+                Result.failure(e)
             } finally {
                 activeJob = null
+                scanMutex.unlock()
             }
         }
 
@@ -475,7 +513,9 @@ class MediaScanner @Inject constructor(
             val br = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toLongOrNull() ?: 0L
             val fps = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)?.toFloatOrNull() ?: 0f
             LightVideoMeta(dur, w, h, br, fps, null)
-        } catch (_: Throwable) {
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Exception) {
             null
         } finally {
             runCatching { retriever.release() }

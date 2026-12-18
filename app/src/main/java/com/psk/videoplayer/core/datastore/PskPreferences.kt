@@ -89,6 +89,8 @@ data class PskUserPreferences(
     val safFolderUris: Set<String> = emptySet(),
     val recentSearches: List<String> = emptyList(),
     val privatePinHash: String = "",
+    val privatePinFailedAttempts: Int = 0,
+    val privatePinLockoutUntilMs: Long = 0L,
     val biometricVaultEnabled: Boolean = false,
     val homeSectionOrder: List<String> = DEFAULT_HOME_SECTIONS,
     val playerShowFrameStep: Boolean = true,
@@ -178,6 +180,8 @@ class PskPreferencesRepository @Inject constructor(
         val SAF_FOLDERS = stringSetPreferencesKey("saf_folders")
         val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
         val PRIVATE_PIN_HASH = stringPreferencesKey("private_pin_hash")
+        val PRIVATE_PIN_FAILED_ATTEMPTS = intPreferencesKey("private_pin_failed_attempts")
+        val PRIVATE_PIN_LOCKOUT_UNTIL_MS = longPreferencesKey("private_pin_lockout_until_ms")
         val BIOMETRIC_VAULT = booleanPreferencesKey("biometric_vault")
         val HOME_SECTION_ORDER = stringPreferencesKey("home_section_order")
         val SHOW_FRAME_STEP = booleanPreferencesKey("show_frame_step")
@@ -249,6 +253,8 @@ class PskPreferencesRepository @Inject constructor(
             safFolderUris = p[Keys.SAF_FOLDERS] ?: emptySet(),
             recentSearches = (p[Keys.RECENT_SEARCHES] ?: "").split("|").filter { it.isNotBlank() },
             privatePinHash = p[Keys.PRIVATE_PIN_HASH] ?: "",
+            privatePinFailedAttempts = p[Keys.PRIVATE_PIN_FAILED_ATTEMPTS] ?: 0,
+            privatePinLockoutUntilMs = p[Keys.PRIVATE_PIN_LOCKOUT_UNTIL_MS] ?: 0L,
             biometricVaultEnabled = p[Keys.BIOMETRIC_VAULT] ?: false,
             homeSectionOrder = (p[Keys.HOME_SECTION_ORDER] ?: "")
                 .split("|").filter { it.isNotBlank() }
@@ -348,7 +354,19 @@ class PskPreferencesRepository @Inject constructor(
         }
     }
     suspend fun clearSearchHistory() = update { it[Keys.RECENT_SEARCHES] = "" }
-    suspend fun setPrivatePinHash(hash: String) = update { it[Keys.PRIVATE_PIN_HASH] = hash }
+    suspend fun setPrivatePinHash(hash: String) = update {
+        it[Keys.PRIVATE_PIN_HASH] = hash
+        it[Keys.PRIVATE_PIN_FAILED_ATTEMPTS] = 0
+        it[Keys.PRIVATE_PIN_LOCKOUT_UNTIL_MS] = 0L
+    }
+    suspend fun setPrivatePinLockoutState(attempts: Int, lockoutUntilMs: Long) = update {
+        it[Keys.PRIVATE_PIN_FAILED_ATTEMPTS] = attempts.coerceAtLeast(0)
+        it[Keys.PRIVATE_PIN_LOCKOUT_UNTIL_MS] = lockoutUntilMs.coerceAtLeast(0L)
+    }
+    suspend fun resetPrivatePinLockout() = update {
+        it[Keys.PRIVATE_PIN_FAILED_ATTEMPTS] = 0
+        it[Keys.PRIVATE_PIN_LOCKOUT_UNTIL_MS] = 0L
+    }
     suspend fun setBiometricVaultEnabled(enabled: Boolean) = update { it[Keys.BIOMETRIC_VAULT] = enabled }
     suspend fun resetGestures() = update {
         it[Keys.BRIGHTNESS_GESTURE] = true

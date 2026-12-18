@@ -1,0 +1,1278 @@
+Worked for 2m 45s
+
+I inspected the uploaded `Psk-video-main.zip` directly—not just the README or the previous CI summary. I found several concrete issues that need attention beyond the Android SDK failure. I’m going to give you an implementation prompt that tells AI Studio exactly which files to change, what code and behaviour to implement, and how to prove each fix without removing existing features.
+
+### What I found in the actual ZIP
+
+The project contains a native Kotlin/Jetpack Compose/Media3 Android app, a separate React/Vite PWA, 9 Kotlin unit-test classes, 2 Android instrumentation-test classes, and 9 web test files. The package ID is `com.psk.videoplayer`. The project is not yet independently verified by this ZIP: I can inspect its source and configuration, but I cannot claim that it compiles or runs on a physical device.
+
+### Highest-priority findings
+
+| Priority | Actual file / finding                                                                                                                                                  | Why it matters                                                                                                                                                                                            |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P0       | .github/workflows/android-release.yml — installs platforms;android-37 without first verifying that the runner's SDK repository exposes it                              | This matches the latest CI failure. The failure occurs before Kotlin compilation; changing player source code will not fix it.                                                                            |
+| P0       | PrivateVaultManager.kt — encrypts a copy but does not remove the original media file; restoreFromVault() simply deletes the encrypted copy and clears the private flag | A video can remain visible outside the vault. Restore is not a genuine decrypt-and-restore operation.                                                                                                     |
+| P0       | PrivateVaultManager.kt — PIN verifier is plain SHA-256 of a fixed prefix plus PIN                                                                                      | A short PIN can be tested offline very cheaply if the stored hash is obtained.                                                                                                                            |
+| P0       | data_extraction_rules.xml — excludes the vault directory but not psk_network_shares.json or the database                                                               | Network-share credentials and app data need an explicit, consistent backup policy. The encrypted credential file also depends on a device-bound Keystore key.                                             |
+| P1       | VideoClipTrimmer.kt — fast trim skips samples before the requested start after seeking to the previous sync frame                                                      | The first retained video sample may not be a keyframe. The output can start incorrectly or fail to decode cleanly. Fast stream-copy trimming cannot promise frame-accurate cuts at arbitrary timestamps.  |
+| P1       | VideoClipTrimmer.kt — MediaStore publication does not robustly clean up a pending row if writing fails inside the publishing function                                  | Failed exports can leave incomplete or stuck media entries.                                                                                                                                               |
+| P1       | AndroidManifest.xml — usesCleartextTraffic="true"                                                                                                                      | Plain HTTP is permitted app-wide, not just for a user-selected stream. This needs an explicit, documented security policy.                                                                                |
+| P1       | MediaScanner.kt — a shared activeJob is used without a scan mutex                                                                                                      | Concurrent scans can overlap and race while updating the same progress state and database.                                                                                                                |
+| P1       | android-release.yml — missing signing secrets can still produce unsigned release APK/AAB on non-tag builds                                                             | A file named “release” is not necessarily installable as a signed release or upgrade-compatible with the existing app.                                                                                    |
+| P1       | PROJECT_AUDIT.md and FEATURE_VERIFICATION_MATRIX.md — documentation does not match the current project                                                                 | The audit still describes older dependency versions, SDK/toolchain details and test counts. It labels many features “IMPLEMENTED” without distinguishing source existence from CI or device verification. |
+| P2       | package.json — @google/genai, express, dotenv and related Express types are declared but have no direct source usage in the inspected project                          | Unused dependencies increase maintenance and supply-chain surface. Remove them only after confirming they are not required by build scripts or generated tooling, and update the lockfile.                |
+
+There is also a specific positive finding: `MediaFlagConverter.kt` already provides a semantic conversion between `MediaExtractor` and `MediaCodec` flags, and a dedicated `MediaFlagConverterTest.kt` exists. Do not replace this with raw integer flag copying.
+
+The current workflow also hardcodes Build Tools `36.0.0` while the app declares `compileSdk = 37`. AI Studio must verify the AGP-recommended Build Tools version and install the exact available stable package, rather than blindly changing versions.I found further correctness issues in the playback and performance code too. These are important because an app can pass a build while still reporting a feature as working when the underlying Android API has not actually delivered that behaviour:
+
+* `HdrCapabilityInspector.kt` marks tone mapping as applied whenever native HDR output is not active. That does not prove that the decoder actually tone-mapped the video. It also classifies ST2084 as HDR10 without distinguishing HDR10+ dynamic metadata.
+
+* `Media3PlaybackEngine.kt` silently falls back to all available decoders if the requested hardware/software decoder category is empty. The UI must not claim that a forced decoder mode is active when it was not.
+
+* `ThumbnailEngine.kt` uses `LruCache<String, Bitmap>(24)`, which limits the cache by number of entries, not bitmap memory. Older Android versions can also cache full-resolution extracted frames.
+
+* I found 15 Kotlin `catch (t: Throwable)` blocks. Several operations run in coroutines; cancellation must not be swallowed and converted into an ordinary failure.
+
+* The project contains a separate web player implementation. Its test results cannot be used as proof that the native Android Media3 implementation works.
+
+Here is the full prompt. It is deliberately written as an engineering task with actual file paths, code changes, safety constraints and verification requirements—not as a request for AI Studio to merely explain what it would do.
+
+# PSK VIDEO PLAYER — FULL SOURCE AUDIT, P0/P1 REPAIRS, AND CI/CD RECOVERY
+
+## ROLE
+
+Act as a Principal Android Engineer, Kotlin/Jetpack Compose Architect, Android Media3/ExoPlayer Specialist, Application Security Engineer, Performance Engineer, QA Lead, and GitHub Actions CI/CD Engineer.
+
+You are working on the existing **PSK Video Player** project.
+
+This is an implementation assignment. Do not respond with a list of suggestions and do not merely describe changes. Inspect the actual repository, edit the actual source files, implement the fixes, add regression tests, update documentation, and run every verification command available in your environment.
+
+The project is a native Android application using Kotlin, Jetpack Compose, AndroidX Media3/ExoPlayer, MediaSessionService, Room, DataStore, Hilt, WorkManager and Android platform APIs. It also contains a separate React/Vite PWA.
+
+The Android package ID must remain:
+
+`com.psk.videoplayer`
+
+The project is intended to remain free, ad-free, offline-first and independent of paid APIs or mandatory cloud services.
+
+---
+
+# PART 1 — NON-NEGOTIABLE PROJECT PRESERVATION
+
+Before modifying anything:
+
+1. Inspect the entire repository, not just README.md.
+2. Read every Gradle configuration, version catalog, manifest, resource XML, Kotlin source file, test, web source file, script and GitHub Actions workflow.
+3. Identify the existing implementation of every feature before editing it.
+4. Create an internal change inventory mapping each finding to:
+   - Exact file path.
+   - Exact current implementation.
+   - Defect or risk.
+   - Intended correction.
+   - Regression test.
+5. Preserve all existing functionality.
+
+**Absolutely prohibited:**
+
+- Do not replace native Kotlin/Compose/Media3 functionality with WebView or React.
+- Do not remove features to make CI pass.
+- Do not delete existing tests.
+- Do not disable Android Lint.
+- Do not globally suppress warnings.
+- Do not use `|| true` to hide build, test, SDK installation, signing or verification failures.
+- Do not downgrade targetSdk or compileSdk merely to bypass SDK installation.
+- Do not introduce paid APIs, mandatory backend services, ads, analytics or telemetry.
+- Do not change the package ID.
+- Do not generate a new release keystore.
+- Do not replace the existing signing identity.
+- Do not publish an unsigned APK under a filename that implies it is signed.
+- Do not claim that hardware-dependent features are device-verified without actual hardware testing.
+- Do not mark work complete merely because source files were edited.
+
+Preserve the current working application architecture and existing user-facing behaviour unless a specific defect requires a carefully scoped correction.
+
+The current repository already has a dedicated `MediaFlagConverter.kt` and `MediaFlagConverterTest.kt`. Preserve this semantic conversion. Never copy raw `MediaExtractor` sample flags directly into `MediaCodec.BufferInfo.flags`.
+
+---
+
+# PART 2 — REPAIR THE ANDROID SDK 37 CI FAILURE FIRST
+
+## Actual failure
+
+The latest CI run fails in the SDK installation step, before Kotlin compilation.
+
+The log contains:
+
+```text
+Warning: Failed to find package 'platforms;android-37'
+Error: Process completed with exit code 1.
+```
+
+The current `.github/workflows/android-release.yml` contains:
+
+```yaml
+- name: Install Android SDK components
+  run: |
+    set -euo pipefail
+
+    (set +o pipefail; yes | sdkmanager --licenses >/dev/null 2>&1 || true)
+
+    sdkmanager \
+      "platform-tools" \
+      "platforms;android-37" \
+      "build-tools;36.0.0"
+
+    (set +o pipefail; yes | sdkmanager --licenses >/dev/null 2>&1 || true)
+
+    test -d "${ANDROID_HOME}/platforms/android-37"
+    test -d "${ANDROID_HOME}/build-tools/36.0.0"
+```
+
+This has two problems:
+
+1. It attempts to install API 37 without first checking whether the runner's stable SDK repository exposes the package.
+2. The `|| true` statements conceal genuine SDK license acceptance failures.
+
+The previous `yes: standard output: Broken pipe` message can be caused by the SDK manager closing its input after processing the licenses. Do not confuse that with a genuine SDK installation failure.
+
+## Required replacement
+
+Replace the SDK installation step with a robust, diagnostic implementation.
+
+Use the Android SDK tools provided by `android-actions/setup-android@v4`. Do not blindly install a different SDK toolchain or invent an undocumented Android CLI command.
+
+The new step must:
+
+1. Print the installed SDK manager version.
+2. Enumerate stable packages using `sdkmanager --list --channel=0`.
+3. Save the package listing to a diagnostic file.
+4. Verify that `platforms;android-37` is actually available.
+5. If unavailable, print the relevant available platform packages and fail with a clear message.
+6. Never silently downgrade compileSdk or targetSdk.
+7. Accept SDK licenses while distinguishing a harmless `yes` SIGPIPE from an actual SDK manager failure.
+8. Install only verified stable packages.
+9. Verify the installed platform directory.
+10. Let Gradle/AGP select its required Build Tools version, or explicitly install the exact stable version required by the actual AGP release. Do not arbitrarily pin Build Tools 36.0.0 if the selected AGP requires another version.
+
+Use this as the basis for the license-handling logic:
+
+```bash
+set -Eeuo pipefail
+
+SDKMANAGER="$(command -v sdkmanager)"
+test -x "$SDKMANAGER"
+
+echo "SDK Manager version:"
+"$SDKMANAGER" --version
+
+echo "Accepting Android SDK licenses..."
+
+set +e
+yes | "$SDKMANAGER" --licenses >/dev/null
+LICENSE_STATUS=${PIPESTATUS[1]}
+set -e
+
+if [ "$LICENSE_STATUS" -ne 0 ]; then
+  echo "::error::Android SDK license acceptance failed."
+  exit "$LICENSE_STATUS"
+fi
+
+echo "License acceptance completed."
+```
+
+Then enumerate stable packages:
+
+```bash
+"$SDKMANAGER" --list --channel=0 | tee "$RUNNER_TEMP/android-sdk-packages.txt"
+
+if ! grep -Fq "platforms;android-37" "$RUNNER_TEMP/android-sdk-packages.txt"; then
+  echo "::error::Android SDK API 37 is not available in the stable package listing."
+  echo "Available Android platform packages:"
+  grep -E "platforms;android-[0-9]+" "$RUNNER_TEMP/android-sdk-packages.txt" || true
+  exit 1
+fi
+```
+
+The `|| true` above is allowed only for the diagnostic `grep` so the original SDK error remains visible. Never use it to mask installation or build failures.
+
+Install the verified platform:
+
+```bash
+"$SDKMANAGER" \
+  "platform-tools" \
+  "platforms;android-37"
+
+test -d "${ANDROID_HOME}/platforms/android-37"
+```
+
+If the current SDK Manager metadata is stale, investigate updating the installed command-line tools and refreshing package metadata. Do not assume that changing semicolons to slashes alone fixes package availability.
+
+If the stable package is unavailable even after refreshing metadata, stop and report the actual repository result. Do not quietly switch to API 36.
+
+## Gradle and AGP compatibility
+
+The actual uploaded project contains:
+
+`gradle/libs.versions.toml`
+
+```toml
+agp = "9.5.3"
+kotlin = "2.4.21"
+```
+
+`gradle/wrapper/gradle-wrapper.properties`:
+
+```properties
+distributionUrl=https\://services.gradle.org/distributions/gradle-9.6.0-bin.zip
+```
+
+The workflow also sets up Gradle 9.6.0.
+
+Do not blindly upgrade or downgrade these versions. Verify the official AGP/Gradle/Kotlin compatibility requirements for the exact selected releases.
+
+In particular:
+
+- Do not confuse AGP version 9.5.3 with Gradle version 9.6.0.
+- Keep the wrapper and `setup-gradle` version consistent.
+- Keep the required Java version compatible with the selected AGP and Gradle.
+- Do not introduce dynamic versions such as `latest.release`.
+- Do not update every dependency merely because a newer version exists.
+- If a compatibility change is genuinely necessary, change the smallest possible set of versions and test the complete project.
+
+---
+
+# PART 3 — PRIVATE VAULT SECURITY: CRITICAL CORRECTIONS
+
+Inspect:
+
+- `app/src/main/java/com/psk/videoplayer/core/security/PrivateVaultManager.kt`
+- `app/src/main/java/com/psk/videoplayer/core/datastore/PskPreferences.kt`
+- `app/src/main/java/com/psk/videoplayer/feature/private_folder/PrivateFolderScreen.kt`
+- `app/src/main/AndroidManifest.xml`
+- `app/src/main/res/xml/backup_rules.xml`
+- `app/src/main/res/xml/data_extraction_rules.xml`
+
+## Finding A: The current PIN hash is too weak
+
+The current code is:
+
+```kotlin
+fun hashPin(pin: String): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+        .digest("psk_vault:$pin".toByteArray())
+
+    return Base64.encodeToString(digest, Base64.NO_WRAP)
+}
+```
+
+This is a fast, unsalted hash. A short PIN can be brute-forced cheaply.
+
+Replace it with a versioned, salted PBKDF2-HMAC-SHA256 verifier.
+
+Required properties:
+
+- Generate a fresh cryptographically secure random salt for every new PIN.
+- Use PBKDF2-HMAC-SHA256.
+- Use a properly calibrated work factor. Start with at least 310,000 iterations and benchmark on low-end supported Android hardware.
+- Derive a 256-bit result.
+- Compare hashes using `MessageDigest.isEqual`.
+- Clear `PBEKeySpec` passwords in a `finally` block.
+- Validate PIN length and reject blank or malformed values.
+- Store a versioned format so future upgrades are possible.
+
+Use this format:
+
+```text
+pbkdf2-sha256$1$310000$BASE64_SALT$BASE64_HASH
+```
+
+Implementation basis:
+
+```kotlin
+private const val PIN_ITERATIONS = 310_000
+private const val PIN_KEY_BITS = 256
+
+private fun derivePinHash(
+    pin: CharArray,
+    salt: ByteArray,
+    iterations: Int
+): ByteArray {
+    val spec = PBEKeySpec(pin, salt, iterations, PIN_KEY_BITS)
+
+    return try {
+        SecretKeyFactory
+            .getInstance("PBKDF2WithHmacSHA256")
+            .generateSecret(spec)
+            .encoded
+    } finally {
+        spec.clearPassword()
+    }
+}
+```
+
+Implement the complete encoding, verification and migration logic.
+
+### Legacy PIN migration
+
+Existing installations may have the old SHA-256 hash.
+
+Do not lock existing users out.
+
+Implement a safe migration:
+
+1. Detect the old hash format.
+2. Verify the entered PIN using the old algorithm.
+3. If valid, generate a new salted PBKDF2 hash.
+4. Persist the new format.
+5. Never migrate an incorrect PIN.
+6. Add tests for both old and new formats.
+
+Add reasonable failed-attempt throttling. Persist failure timestamps or counters safely. Do not implement a permanent lockout that can destroy legitimate access.
+
+## Finding B: The vault does not currently move files into a private vault
+
+The existing `encryptToVault()` method encrypts a copy of the video and marks the original database row private.
+
+It does not actually delete or move the original file.
+
+Consequently, the original may remain accessible through the gallery or another file manager.
+
+The current `restoreFromVault()` implementation is also incorrect:
+
+```kotlin
+videoDao.updatePrivateStatus(item.originalMediaId, isPrivate = false)
+mediaConfigDao.deletePrivateMedia(item.vaultId)
+File(item.encryptedFilePath).delete()
+```
+
+It deletes the encrypted copy instead of decrypting it and restoring the file.
+
+### Required two-phase vault workflow
+
+Implement a safe, recoverable workflow.
+
+**Phase 1 — Encrypt and verify**
+
+1. Read the source through ContentResolver/SAF.
+2. Encrypt into a unique temporary file.
+3. Complete AES-256-GCM encryption.
+4. Flush and close the output.
+5. Decrypt the temporary file into a verification stream or temporary file.
+6. Verify the decrypted byte count and SHA-256 hash against the original.
+7. Atomically promote the verified encrypted file to its final vault location.
+8. Persist metadata with an explicit operation state.
+
+Never mark a file as successfully moved before encryption and verification succeed.
+
+**Phase 2 — Source deletion**
+
+1. Ask the user to approve deletion of the original through the correct Android API.
+2. For MediaStore files, use the appropriate user-consent deletion request.
+3. For SAF files, use the persisted document URI and `DocumentFile.delete()` where permitted.
+4. Never use raw filesystem deletion for arbitrary content URIs.
+5. If the user denies deletion, retain the original and clearly report that the operation created an encrypted copy but did not remove the original.
+6. Never falsely display “Moved to Private Vault” when the original remains accessible.
+7. Make recovery possible after process termination or app restart.
+
+Implement operation states such as:
+
+```text
+ENCRYPTING
+VERIFYING
+AWAITING_SOURCE_DELETE
+COMPLETED
+FAILED
+RESTORE_PENDING
+```
+
+Do not introduce a state that can permanently lose both the original and encrypted copy.
+
+### Restore must genuinely restore
+
+Implement:
+
+1. Decrypt the vault file.
+2. Verify the AES-GCM authentication tag.
+3. Verify the restored output hash.
+4. Write the restored file through a safe destination.
+5. Prefer the original location only when the app still has valid permission.
+6. Otherwise, provide a SAF destination picker.
+7. Only after successful restoration, remove the encrypted vault entry and file.
+8. If restoration fails, retain the encrypted vault entry.
+
+Do not delete the encrypted file before a restored copy has been verified.
+
+Add tests for:
+
+- Correct PIN.
+- Incorrect PIN.
+- Legacy PIN migration.
+- Wrong GCM authentication tag.
+- Missing encrypted file.
+- Interrupted encryption.
+- Interrupted restoration.
+- Source deletion denied.
+- Duplicate vault operations.
+- Successful restoration.
+- Original file remains intact if encryption fails.
+
+---
+
+# PART 4 — BACKUP AND CREDENTIAL PRIVACY
+
+Inspect:
+
+- `app/src/main/res/xml/backup_rules.xml`
+- `app/src/main/res/xml/data_extraction_rules.xml`
+- `app/src/main/java/com/psk/videoplayer/core/security/CredentialVault.kt`
+- `app/src/main/java/com/psk/videoplayer/core/security/PrivateVaultManager.kt`
+
+The current `CredentialVault` stores:
+
+```text
+files/psk_network_shares.json
+```
+
+The file contains network-share configuration and AES-GCM-encrypted passwords.
+
+The encryption key is held in Android Keystore and is not automatically transferable to another device.
+
+The current Android 12+ `data_extraction_rules.xml` excludes the vault directory but does not explicitly exclude the network credential file or database.
+
+Update both cloud backup and device-transfer exclusions.
+
+Use the following as the intended structure, adjusting XML syntax only if required by the actual Android resource schema:
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="private_vault/" />
+        <exclude domain="file" path="psk_network_shares.json" />
+        <exclude domain="database" path="psk_video_player.db" />
+    </cloud-backup>
+
+    <device-transfer>
+        <exclude domain="file" path="private_vault/" />
+        <exclude domain="file" path="psk_network_shares.json" />
+        <exclude domain="database" path="psk_video_player.db" />
+    </device-transfer>
+</data-extraction-rules>
+```
+
+Apply the equivalent exclusions to legacy `backup_rules.xml`.
+
+Inspect the actual DataStore file location and determine whether PIN verifier/security state should be excluded or reset safely during device restore.
+
+Do not accidentally back up encrypted credentials that cannot be decrypted after transfer.
+
+Also improve `CredentialVault`:
+
+- Use atomic writes through a temporary file and rename.
+- Return explicit decryption errors rather than silently returning an empty password.
+- Do not log passwords, API keys, authorization headers or decrypted secrets.
+- Preserve the existing configuration format through a versioned migration if necessary.
+- Add tests for corrupted JSON, invalid IV, wrong key and missing key.
+- Clearly explain that Keystore-backed secrets are device-bound and cannot simply be restored by copying their encrypted JSON file.
+
+---
+
+# PART 5 — VIDEO CLIP TRIMMER CORRECTNESS
+
+Inspect:
+
+- `app/src/main/java/com/psk/videoplayer/core/trimmer/VideoClipTrimmer.kt`
+- `app/src/main/java/com/psk/videoplayer/core/trimmer/MediaFlagConverter.kt`
+- `app/src/test/java/com/psk/videoplayer/MediaFlagConverterTest.kt`
+
+## Finding A: Keyframe alignment
+
+The current trimmer calls:
+
+```kotlin
+extractor.seekTo(
+    startUs,
+    MediaExtractor.SEEK_TO_PREVIOUS_SYNC
+)
+```
+
+But it then discards all samples with timestamps earlier than `startUs`.
+
+This can discard the keyframe required to decode the first retained video sample.
+
+### Correct implementation
+
+For fast stream-copy trimming:
+
+1. Seek to the previous sync frame.
+2. Identify and preserve the valid starting video sync sample.
+3. Retain the required decode pre-roll.
+4. Preserve relative audio/video timestamp alignment.
+5. Shift timestamps relative to the actual decode start.
+6. Stop at the requested end boundary.
+7. Report the actual keyframe-aligned start to the user.
+
+Do not falsely claim arbitrary frame-accurate trimming when the implementation only copies compressed samples.
+
+Provide two clearly distinguished modes:
+
+- **Fast trim:** stream-copy, keyframe-aligned, no re-encoding, with actual start boundary disclosed.
+- **Precise trim:** decode/transcode using an appropriate supported Android media pipeline, with frame-accurate boundary handling where the input and encoder support it.
+
+If precise trimming cannot be supported for a format, explain the limitation rather than pretending the cut is exact.
+
+### Finding B: MediaStore publishing must be transactional
+
+The existing publishing function inserts a MediaStore row with `IS_PENDING = 1`, writes the file and updates it to `IS_PENDING = 0`.
+
+If output writing fails inside the function, the inserted row may not be cleaned up reliably.
+
+Implement:
+
+```kotlin
+private fun publishClipToStorage(
+    tempFile: File,
+    fileName: String
+): Uri {
+    val resolver = context.contentResolver
+
+    val values = ContentValues().apply {
+        put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
+        put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+        put(
+            MediaStore.Video.Media.RELATIVE_PATH,
+            "${Environment.DIRECTORY_MOVIES}/PSK Clips"
+        )
+        put(MediaStore.Video.Media.IS_PENDING, 1)
+    }
+
+    val collection =
+        MediaStore.Video.Media.getContentUri(
+            MediaStore.VOLUME_EXTERNAL_PRIMARY
+        )
+
+    val destinationUri = resolver.insert(collection, values)
+        ?: throw IllegalStateException("Could not create MediaStore output")
+
+    try {
+        val output = resolver.openOutputStream(destinationUri, "w")
+            ?: throw IllegalStateException("Could not open output stream")
+
+        output.use { out ->
+            tempFile.inputStream().use { input ->
+                input.copyTo(out)
+            }
+        }
+
+        val publishedValues = ContentValues().apply {
+            put(MediaStore.Video.Media.IS_PENDING, 0)
+        }
+
+        val updated = resolver.update(
+            destinationUri,
+            publishedValues,
+            null,
+            null
+        )
+
+        if (updated != 1) {
+            throw IllegalStateException("Could not publish trimmed video")
+        }
+
+        return destinationUri
+    } catch (error: Exception) {
+        runCatching {
+            resolver.delete(destinationUri, null, null)
+        }
+        throw error
+    }
+}
+```
+
+Adapt the final implementation to the project's existing API-level compatibility and exception-handling conventions.
+
+Also:
+
+- Use unique temporary filenames so concurrent trims cannot overwrite one another.
+- Check nullable external storage locations.
+- Bound memory allocations.
+- Avoid allocating untrusted, excessively large input buffers.
+- Clean temporary files on every failure path.
+- Preserve the existing encrypted/DRM input rejection.
+- Preserve `MediaFlagConverter` semantics.
+
+Add tests for keyframe-aligned output logic, encrypted input rejection, invalid ranges, failed publication cleanup, unique concurrent output names and cancellation.
+
+---
+
+# PART 6 — CANCELLATION AND EXCEPTION SAFETY
+
+There are 15 `catch (t: Throwable)` blocks in the inspected Kotlin source.
+
+Relevant files include:
+
+- `PrivateVaultManager.kt`
+- `SafStorageManager.kt`
+- `OpenSubtitlesClient.kt`
+- `SubtitleExporterAndTranslator.kt`
+- `VideoClipTrimmer.kt`
+- `LibraryBackupManager.kt`
+- `OnlineMetadataClient.kt`
+- `WebDavClient.kt`
+- `MediaScanner.kt`
+
+Do a complete exception-handling audit.
+
+For suspend operations:
+
+- Catch `CancellationException` separately.
+- Perform necessary cleanup.
+- Rethrow cancellation.
+- Catch expected `Exception` types for ordinary failures.
+- Do not swallow fatal VM errors such as `OutOfMemoryError`.
+- Do not convert coroutine cancellation into an ordinary `Result.failure`.
+- Preserve the existing user-facing error reporting.
+
+Required pattern:
+
+```kotlin
+try {
+    // Operation
+} catch (cancelled: CancellationException) {
+    // Clean up temporary resources.
+    throw cancelled
+} catch (error: Exception) {
+    // Record safe diagnostics and return a meaningful failure.
+}
+```
+
+Apply this carefully to each operation. Do not blindly replace every catch block with the same code if the function has different cleanup requirements.
+
+Add tests proving that cancellation propagates and temporary files are cleaned.
+
+---
+
+# PART 7 — MEDIA SCANNER CONCURRENCY
+
+Inspect:
+
+`app/src/main/java/com/psk/videoplayer/data/scanner/MediaScanner.kt`
+
+The current implementation stores a shared `activeJob` and updates shared scan progress.
+
+Protect the scan operation against concurrent invocations.
+
+Implement a coroutine-safe mutex or an equivalent single-flight mechanism.
+
+Requirements:
+
+1. Only one full library scan may run at a time.
+2. A second invocation must not corrupt the first scan's progress.
+3. `cancelScan()` must cancel the active scan.
+4. Cancellation must update the scan record to `CANCELLED`.
+5. Failure must update the scan record to `FAILED`.
+6. Successful completion must update it to `COMPLETED`.
+7. Partial media permissions must not cause deletion of inaccessible database entries.
+8. SAF folder scans must retain persisted permissions.
+9. Existing excluded-folder behaviour must remain intact.
+10. A cancelled scan must not delete files or database records simply because it did not finish discovering them.
+
+Add tests for concurrent scan requests, cancellation, partial permissions and full-access reconciliation.
+
+---
+
+# PART 8 — HDR REPORTING MUST BE HONEST
+
+Inspect:
+
+`app/src/main/java/com/psk/videoplayer/core/hdr/HdrCapabilityInspector.kt`
+
+The current code sets:
+
+```kotlin
+val nativeHdrActive = displaySupportsContent && !forceSdrToneMap
+val toneMapped = !nativeHdrActive
+```
+
+It then reports:
+
+```kotlin
+toneMappingApplied = toneMapped
+```
+
+This is not sufficient evidence that tone mapping was actually performed.
+
+A display not advertising the required HDR format does not automatically prove that the active decoder applied tone mapping.
+
+The current code also maps:
+
+```kotlin
+C.COLOR_TRANSFER_ST2084 -> ContentHdrFormat.HDR10
+```
+
+That does not distinguish HDR10+ dynamic metadata from ordinary HDR10.
+
+### Required correction
+
+Represent separate facts:
+
+- Source HDR format detected.
+- Display HDR capabilities.
+- Native HDR output eligibility.
+- Tone mapping requested.
+- Tone mapping actually confirmed.
+- Tone mapping unsupported or unknown.
+
+Do not set `toneMappingApplied = true` merely because native HDR output is unavailable.
+
+Use a truthful status such as:
+
+```text
+ACTIVE
+REQUESTED_NOT_CONFIRMED
+UNSUPPORTED
+NOT_REQUIRED
+UNKNOWN
+```
+
+Detect HDR10+ only when actual supported metadata or reliable format information identifies it. Otherwise report the format as HDR10 or unknown, not HDR10+.
+
+Do not claim Dolby Vision output merely because the input codec string indicates Dolby Vision. Verify the actual output capability and decoder path.
+
+Preserve genuine Android `Display.HdrCapabilities`, Media3 `Format.colorInfo` and device-specific runtime inspection.
+
+Add unit tests for:
+
+- SDR.
+- HDR10.
+- HLG.
+- Dolby Vision detection.
+- HDR10+ metadata availability and absence.
+- Display capability mismatch.
+- Tone mapping requested but not confirmed.
+- Native HDR output eligible.
+- Unknown decoder/output state.
+
+---
+
+# PART 9 — DECODER MODE MUST NOT LIE
+
+Inspect:
+
+- `app/src/main/java/com/psk/videoplayer/core/decoder/DecoderManager.kt`
+- `app/src/main/java/com/psk/videoplayer/playback/engine/Media3PlaybackEngine.kt`
+- `app/src/main/java/com/psk/videoplayer/feature/player/PlayerStudios.kt`
+
+The current decoder selection logic silently returns all available decoders when the requested category is empty:
+
+```kotlin
+DecoderMode.HARDWARE ->
+    raw.filter { isHardwareMedia3Codec(it) }.ifEmpty { raw }
+
+DecoderMode.SOFTWARE ->
+    raw.filter { !isHardwareMedia3Codec(it) }.ifEmpty { raw }
+```
+
+This can make the UI claim that a requested mode is active even when it is not.
+
+Implement explicit selection outcomes.
+
+For example:
+
+```kotlin
+data class DecoderSelectionResult(
+    val selectedCodecs: List<MediaCodecInfo>,
+    val requestedMode: DecoderMode,
+    val effectiveMode: DecoderMode,
+    val fallbackUsed: Boolean,
+    val explanation: String?
+)
+```
+
+The final implementation may use a different model, but it must distinguish:
+
+- Requested decoder mode.
+- Actual selected decoder.
+- Whether fallback occurred.
+- Why fallback occurred.
+
+Never claim software decoding if the actual selected decoder is hardware.
+
+Never claim hardware decoding if the actual selected decoder is software.
+
+Preserve automatic mode and the existing single-fallback recovery mechanism.
+
+Add tests for empty hardware decoder lists, empty software decoder lists, mixed decoder lists and fallback reporting.
+
+---
+
+# PART 10 — THUMBNAIL MEMORY AND PERFORMANCE
+
+Inspect:
+
+`app/src/main/java/com/psk/videoplayer/core/artwork/ThumbnailEngine.kt`
+
+The existing code:
+
+```kotlin
+private val previewCache = object : LruCache<String, Bitmap>(24) {}
+```
+
+limits the cache to 24 entries, not 24 KB or 24 MB.
+
+A bitmap can consume substantial memory, especially when the pre-Android-O-MR1 path extracts full-resolution frames.
+
+Replace the entry-count cache with a byte-bounded cache.
+
+Implementation basis:
+
+```kotlin
+private val previewCache =
+    object : LruCache<String, Bitmap>(24 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int {
+            return (value.allocationByteCount / 1024).coerceAtLeast(1)
+        }
+    }
+```
+
+Use a suitable bounded capacity after testing.
+
+Also:
+
+- Keep extracted seek-preview thumbnails small.
+- Downscale full-resolution frames on older Android versions before caching.
+- Recycle or release temporary bitmap resources safely where appropriate.
+- Keep thumbnail work off the main thread.
+- Prevent repeated extraction of the same frame during rapid timeline scrubbing.
+- Preserve the existing Coil image loader and disk-cache behaviour.
+- Avoid unbounded memory growth.
+- Do not clear active thumbnail requests unexpectedly when a player screen recomposes.
+
+Add tests for cache eviction, cache key correctness, repeated requests and bounded memory behaviour.
+
+---
+
+# PART 11 — NETWORK AND CLEAR-TEXT TRAFFIC POLICY
+
+Inspect:
+
+`app/src/main/AndroidManifest.xml`
+
+It currently contains:
+
+```xml
+android:usesCleartextTraffic="true"
+```
+
+The application supports user-selected HTTP/HTTPS/HLS/DASH/RTSP and WebDAV sources. Do not blindly disable HTTP and break existing streaming features.
+
+Instead:
+
+1. Audit every HTTP-capable network client.
+2. Identify which features genuinely require cleartext HTTP.
+3. Keep HTTPS as the preferred default.
+4. Add a clear user-visible warning before opening an HTTP source.
+5. Validate user-entered URLs and reject unsafe schemes.
+6. Never send credentials to an unrelated redirect host.
+7. Prevent authorization headers from leaking across cross-origin redirects.
+8. Keep TLS certificate validation enabled.
+9. Do not add permissive trust managers or hostname verifiers.
+10. Document the trade-off of the manifest-level cleartext policy.
+
+The existing `Media3PlaybackEngine` uses an authorization-header interceptor. Review prefix matching and redirect behaviour carefully. Credentials must never be attached to an unrelated host merely because its URL begins with a matching string.
+
+Preserve legitimate user-configured HTTP streams while reducing accidental credential leakage.
+
+Add tests for redirect handling, origin matching, invalid schemes and missing credentials.
+
+---
+
+# PART 12 — OPEN SUBTITLES AND OPTIONAL NETWORK FEATURES
+
+Inspect:
+
+- `core/subtitles/OpenSubtitlesClient.kt`
+- `core/subtitles/SubtitleExporterAndTranslator.kt`
+- `data/network/WebDavClient.kt`
+- `data/network/OnlineMetadataClient.kt`
+
+These features must remain optional and user-triggered.
+
+Requirements:
+
+- No hardcoded API keys.
+- No background network requests without user intent.
+- No telemetry.
+- No mandatory external service.
+- No secrets in logs.
+- Do not block coroutine threads with `Thread.sleep` for rate limiting; use coroutine-friendly suspension.
+- Make concurrent rate limiting safe.
+- Respect cancellation.
+- Bound response sizes and timeouts.
+- Validate downloaded subtitle formats and file sizes.
+- Use safe filenames.
+- Prevent path traversal.
+- Handle malformed provider responses without crashing the app.
+
+Preserve offline local playback when every network service is unavailable.
+
+---
+
+# PART 13 — DEPENDENCY AND SUPPLY-CHAIN AUDIT
+
+Inspect `package.json`, the frozen `bun.lock`, Gradle version catalog and every source/build script.
+
+The uploaded project declares:
+
+```json
+"@google/genai": "^2.4.0",
+"dotenv": "^17.2.3",
+"express": "^4.21.2",
+"@types/express": "^4.17.21"
+```
+
+The inspected application source does not directly import these packages.
+
+Before removing anything:
+
+1. Search the complete repository, including scripts and configuration.
+2. Determine whether any build or test tooling requires them.
+3. Remove only dependencies confirmed unused.
+4. Update the frozen Bun lockfile using the correct Bun version.
+5. Run frozen-lockfile installation afterward.
+6. Check for accidental paid-service integration.
+7. Check for unused Android dependencies.
+8. Check dependency licenses and known security advisories.
+9. Do not upgrade dependencies indiscriminately.
+
+Do not add a server merely because `express` exists in package.json.
+
+---
+
+# PART 14 — RELEASE SIGNING AND ARTIFACT DELIVERY
+
+Inspect:
+
+- `.github/workflows/android-release.yml`
+- `app/build.gradle.kts`
+- `gradle/wrapper/gradle-wrapper.properties`
+- `gradle/libs.versions.toml`
+- `.gitignore`
+
+Preserve the existing release keystore and signing identity.
+
+The current workflow validates the keystore through `ValidateKey.java`, builds debug/release APK and AAB, checks signatures and generates SHA-256 checksums. Preserve these capabilities.
+
+However, the workflow currently allows a non-tag build without signing secrets to build unsigned release APK/AAB files.
+
+Correct the release policy.
+
+Required behaviour:
+
+- Debug APK can be built without release signing secrets.
+- A signed release APK/AAB must require all signing secrets.
+- A missing release keystore must never be silently treated as a successful signed release.
+- Unsigned release outputs must be named explicitly as unsigned.
+- Do not publish unsigned outputs as a production release.
+- Never generate a new keystore automatically.
+- Never change the signing certificate.
+- Validate the key alias, private-key entry, certificate validity and certificate fingerprint.
+- Verify APK signatures with `apksigner`.
+- Verify AAB signatures with `jarsigner`.
+- Generate SHA-256 checksums.
+- Verify package ID and version metadata inside the APK.
+
+## Artifact freshness and visibility
+
+The previous user-facing problem was that the workflow appeared successful but the expected APK/AAB files were not accessible or were outdated.
+
+Implement explicit artifact provenance.
+
+For every build, record:
+
+- Git commit SHA.
+- Git ref/branch/tag.
+- GitHub run ID.
+- GitHub run number.
+- Version name.
+- Version code.
+- Package ID.
+- Signing status.
+- APK/AAB file sizes.
+- SHA-256 checksums.
+
+Embed suitable build metadata in the Android `BuildConfig` or another safe app metadata location so the installed build can be identified.
+
+Verify that:
+
+```text
+app/build/outputs/apk/debug/
+app/build/outputs/apk/release/
+app/build/outputs/bundle/release/
+release-artifacts/
+```
+
+contain the expected files before upload.
+
+Upload actual APK and AAB binaries—not merely a text summary.
+
+Keep the GitHub Actions artifact archive, and retain direct APK/AAB release assets for eligible signed releases.
+
+The Actions artifact ZIP is not itself a standalone APK. Clearly explain the difference in the step summary.
+
+Make artifact names unique per build so an older run cannot be mistaken for the newest build.
+
+The final summary must print the exact commit SHA and build number associated with each binary.
+
+Do not claim an artifact exists unless the upload step succeeded.
+
+---
+
+# PART 15 — DOCUMENTATION MUST MATCH THE REAL SOURCE
+
+The uploaded `docs/PROJECT_AUDIT.md` contains older dependency/toolchain information, including older Media3, Compose, Room and SDK versions.
+
+The uploaded `docs/FEATURE_VERIFICATION_MATRIX.md` also has feature and test-count information that does not accurately describe the current repository.
+
+Update both documents after implementing the changes.
+
+Use the following status definitions consistently:
+
+- NOT STARTED
+- IN PROGRESS
+- IMPLEMENTED
+- CI VERIFIED
+- DEVICE VERIFIED
+- BLOCKED
+- NOT SUPPORTED
+
+Do not mark a feature CI VERIFIED unless its relevant tests/build tasks actually passed.
+
+Do not mark a hardware-dependent feature DEVICE VERIFIED without a real device test.
+
+Separate:
+
+- Native Android feature implementation.
+- Web PWA feature implementation.
+- Unit-test coverage.
+- Instrumentation-test coverage.
+- GitHub CI verification.
+- Physical-device verification.
+
+Do not use a passing web test to claim that native Media3 playback has been verified.
+
+Update the README's actual toolchain versions and capabilities.
+
+Document known limitations honestly, especially:
+
+- Frame-accurate trimming versus keyframe-aligned fast trimming.
+- Actual HDR/tone-mapping limitations.
+- Hardware decoder availability.
+- Android Keystore device-bound secrets.
+- Optional network services.
+- Features requiring hardware or user-granted permissions.
+
+---
+
+# PART 16 — REGRESSION TEST REQUIREMENTS
+
+Preserve all existing tests and add new ones.
+
+Existing Android unit-test classes include:
+
+- `BackupSerializationAndHdrTest`
+- `ChannelBalanceProcessorTest`
+- `FormattersAndSubtitlesTest`
+- `LibrarySortingAndFilterTest`
+- `LongPressSpeedGestureTest`
+- `MediaFlagConverterTest`
+- `OrientationControllerTest`
+- `PlayerPlayitFeaturesTest`
+- `WebDavParserAndM3uTest`
+
+Existing instrumentation-test classes include:
+
+- `AppContextTest`
+- `PskComposeSmokeTest`
+
+Existing web test files include:
+
+- `androidPreflight.test.ts`
+- `components.test.tsx`
+- `formatters.test.ts`
+- `libraryAndPlaylists.test.ts`
+- `networkBackupAndVault.test.ts`
+- `playerDsp.test.ts`
+- `playerPlayitReplica.test.tsx`
+- `pwaAndSampleMedia.test.ts`
+- `subtitles.test.ts`
+
+Add focused regression tests for every implemented correction.
+
+At minimum:
+
+1. SDK package preflight.
+2. PIN PBKDF2 creation and verification.
+3. Legacy PIN migration.
+4. Vault interrupted encryption.
+5. Vault GCM authentication failure.
+6. Vault source deletion denial.
+7. Genuine vault restoration.
+8. Backup exclusion rules.
+9. Credential file corruption.
+10. Trimmer keyframe alignment.
+11. Trimmer failed MediaStore publication cleanup.
+12. Trimmer cancellation.
+13. Concurrent media scans.
+14. Partial-permission reconciliation.
+15. HDR tone-mapping status accuracy.
+16. HDR10+ detection honesty.
+17. Decoder mode fallback reporting.
+18. Thumbnail cache byte bounds.
+19. Network redirect credential protection.
+20. Coroutine cancellation propagation.
+
+Do not write tests that merely assert a constant or duplicate the implementation logic without testing observable behaviour.
+
+---
+
+# PART 17 — REQUIRED BUILD AND VERIFICATION SEQUENCE
+
+Run the checks in a disciplined order.
+
+## Web/PWA
+
+```bash
+bun --version
+bun install --frozen-lockfile
+bun run lint
+bun run test
+bun run verify:android
+bun run build
+npm run verify:assets
+npm run verify:budget
+```
+
+Do not skip a command because another command passed.
+
+## Android
+
+```bash
+java -version
+./gradlew --version
+./gradlew help --no-daemon
+./gradlew testDebugUnitTest --no-daemon
+./gradlew compileDebugAndroidTestKotlin --no-daemon
+./gradlew lintDebug --no-daemon
+./gradlew assembleDebug --no-daemon
+./gradlew assembleRelease --no-daemon
+./gradlew bundleRelease --no-daemon
+```
+
+If signing secrets are available, verify the actual signed outputs.
+
+If signing secrets are not available, report that signed release verification is BLOCKED. Do not call an unsigned artifact a signed release.
+
+## Final binary checks
+
+Verify:
+
+- APK exists and is non-empty.
+- AAB exists and is non-empty.
+- Package ID is `com.psk.videoplayer`.
+- Version name is correct.
+- Version code is correct.
+- Signing certificate is the existing expected certificate.
+- APK signature verification succeeds.
+- AAB signature verification succeeds.
+- SHA-256 checksums are generated.
+- Build metadata matches the current commit.
+- The actual files are uploaded successfully.
+
+If the environment cannot run Gradle or Android SDK, say so explicitly and leave native build verification pending for GitHub Actions. Do not simulate a successful build.
+
+---
+
+# PART 18 — FINAL COMPLETION REPORT
+
+After implementing the changes, provide a factual report with:
+
+## A. Files changed
+
+List every modified and newly created file, with a short reason.
+
+## B. Defects fixed
+
+For each finding, report:
+
+- Previous behaviour.
+- New behaviour.
+- Regression test added.
+- Verification result.
+
+## C. Tests
+
+Show actual command results and counts. Separate passed, failed, skipped and blocked tests.
+
+## D. Build
+
+Show actual:
+
+- Gradle version.
+- AGP version.
+- Kotlin version.
+- JDK version.
+- Android SDK platform.
+- Build Tools version.
+- Web build result.
+- Android build result.
+
+## E. Release artifacts
+
+Show exact filenames, sizes, version, commit SHA, signing status and SHA-256 checksums.
+
+## F. Remaining limitations
+
+List every feature that is implemented but not yet CI verified or device verified.
+
+## G. Honest completion percentage
+
+Calculate completion only from verifiable tasks. Do not claim 100% merely because every requested file was edited.
+
+---
+
+# EXECUTION ORDER
+
+Work in this exact order:
+
+1. Inspect the complete repository and record the baseline.
+2. Repair SDK 37 package discovery and license handling in GitHub Actions.
+3. Verify AGP/Gradle/JDK compatibility without blind upgrades.
+4. Fix vault PIN hashing and legacy migration.
+5. Fix vault move and restore semantics.
+6. Fix backup exclusions and credential persistence.
+7. Fix trimmer keyframe alignment and MediaStore publication.
+8. Fix cancellation handling.
+9. Fix scanner concurrency.
+10. Fix HDR and decoder reporting accuracy.
+11. Fix thumbnail memory bounds.
+12. Audit network security and optional network features.
+13. Audit dependencies and remove only confirmed unused dependencies.
+14. Repair release signing and artifact provenance.
+15. Update documentation.
+16. Run all web and Android tests.
+17. Build and verify release artifacts.
+18. Produce the completion report.
+
+**START IMPLEMENTING NOW.**
+
+Do not stop after producing an audit. Do not ask me to manually edit files. Do not return only code snippets. Apply the changes to the actual project files, preserve the existing app, and show the actual verification results.
+
+### My recommendation
+
+Do not let AI Studio turn this into another broad redesign or dependency-upgrade exercise. The first repair should be the SDK installation workflow, because the latest failure happens before Android compilation. Then fix the vault and backup defects, followed by trimming and playback correctness.
+
+One especially important point: the current vault implementation encrypts a copy but does not securely complete a move, and its restore function deletes the encrypted copy rather than decrypting it. That deserves priority over cosmetic UI changes.
+
+I have not modified your ZIP or claimed a successful build. The prompt is based on the source files I inspected; actual completion must be established by the resulting code diff and GitHub Actions run.

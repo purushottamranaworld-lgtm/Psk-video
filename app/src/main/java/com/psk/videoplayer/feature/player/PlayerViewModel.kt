@@ -360,10 +360,15 @@ class PlayerViewModel @Inject constructor(
                 onProgress = { p -> _uiExtras.update { it.copy(trimProgress = p) } }
             )
             result.onSuccess { res ->
+                val alignmentNote = if (res.keyframeAlignedShiftMs > 250L) {
+                    " (fast trim aligned ${res.keyframeAlignedShiftMs / 1000.0}s earlier to keyframe)"
+                } else {
+                    " (fast stream copy)"
+                }
                 _uiExtras.update {
                     it.copy(
                         trimProgress = 1f,
-                        trimStatusMessage = "Saved to Movies/PSK Clips/${res.displayName}"
+                        trimStatusMessage = "Saved to Movies/PSK Clips/${res.displayName}$alignmentNote"
                     )
                 }
             }.onFailure { err ->

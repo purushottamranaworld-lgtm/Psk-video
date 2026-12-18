@@ -35,6 +35,12 @@
         android:theme="@style/Theme.PskVideoPlayer.Splash"
         android:usesCleartextTraffic="true"
         tools:targetApi="37">
+        <!--
+            Cleartext HTTP policy note: android:usesCleartextTraffic="true" is intentionally kept so
+            user-configured LAN/NAS/WebDAV/HTTP/HLS/DASH/RTSP streams continue to play. HTTPS is preferred,
+            OpenSubtitles/OMDb always require HTTPS, OnlineScreen warns before opening cleartext links,
+            and OkHttp/WebDavClient block cross-origin Authorization header forwarding on redirects.
+        -->
 
         <activity
             android:name=".MainActivity"

@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.psk.videoplayer.MainViewModel
 import com.psk.videoplayer.core.common.Formatters
+import com.psk.videoplayer.core.network.OriginAuthMatcher
 import java.util.Locale
 
 private enum class OnlineTab(val label: String) {
@@ -94,6 +95,8 @@ fun OnlineScreen(
     var saveStream by remember { mutableStateOf(true) }
 
     var showAddShareDialog by remember { mutableStateOf(false) }
+    var pendingCleartextAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var pendingCleartextUrl by remember { mutableStateOf<String?>(null) }
 
     var subQuery by remember { mutableStateOf("") }
     var subLang by remember { mutableStateOf(prefs.subtitleDefaultLang) }
@@ -171,7 +174,18 @@ fun OnlineScreen(
                                     Text("Save to recent & bookmarked streams")
                                 }
                                 Button(
-                                    onClick = { viewModel.playNetworkStream(streamUrl, streamTitle, saveStream, streamUser, streamPass) },
+                                    onClick = {
+                                        val candidate = streamUrl.trim()
+                                        val launch = {
+                                            viewModel.playNetworkStream(candidate, streamTitle, saveStream, streamUser, streamPass)
+                                        }
+                                        if (OriginAuthMatcher.isCleartextHttpUrl(candidate)) {
+                                            pendingCleartextUrl = candidate
+                                            pendingCleartextAction = launch
+                                        } else {
+                                            launch()
+                                        }
+                                    },
                                     enabled = streamUrl.trim().isNotEmpty(),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -199,7 +213,49 @@ fun OnlineScreen(
                                     }
                                 },
                                 modifier = Modifier.clickable {
-                                    viewModel.playNetworkStream(stream.url, stream.title, stream.isSaved)
+                                    val launch = {
+                                        viewModel.playNetworkStream(stream.url, stream.title, stream.isSaved)
+                                    }
+                                    if (OriginAuthMatcher.isCleartextHttpUrl(stream.url)) {
+                                        pendingCleartextUrl = stream.url
+                                        pendingCleartextAction = launch
+                                    } else {
+                                        launch()
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    if (pendingCleartextAction != null && pendingCleartextUrl != null) {
+                        item {
+                            AlertDialog(
+                                onDismissRequest = {
+                                    pendingCleartextAction = null
+                                    pendingCleartextUrl = null
+                                },
+                                title = { Text("Unencrypted Stream Warning") },
+                                text = {
+                                    Text(
+                                        "This link uses unencrypted HTTP/RTSP instead of HTTPS. Network traffic and any credentials entered for this source could be observed on shared Wi-Fi. Continue anyway?\n\n${pendingCleartextUrl}"
+                                    )
+                                },
+                                confirmButton = {
+                                    Button(onClick = {
+                                        val run = pendingCleartextAction
+                                        pendingCleartextAction = null
+                                        pendingCleartextUrl = null
+                                        run?.invoke()
+                                    }) {
+                                        Text("Open Stream")
+                                    }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = {
+                                        pendingCleartextAction = null
+                                        pendingCleartextUrl = null
+                                    }) {
+                                        Text("Cancel")
+                                    }
                                 }
                             )
                         }
