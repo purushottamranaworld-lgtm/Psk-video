@@ -231,8 +231,10 @@ describe('Suite 137: Adapted GitHub Actions Web PWA + Android Signed Release wor
     expect(yml).toContain("bun-version: '1.4.5'");
     expect(yml).toContain("node-version: '22'");
     expect(yml).toContain("java-version: '21'");
-    expect(yml).toContain('platforms;android-37');
-    expect(yml).toContain('build-tools;36.0.0');
+    expect(yml).toContain('sdk list --all');
+    expect(yml).toContain('sdk install');
+    expect(yml).toContain('platforms/android-${REQUIRED_API}.0');
+    expect(yml).toContain('36.0.0');
     expect(yml).toContain("gradle-version: '9.6.0'");
     expect(yml).toContain('bun install --frozen-lockfile');
     expect(yml).toContain('npm run verify:assets');
@@ -371,7 +373,7 @@ describe('Suite 143: Permanent CI/CD, wrapper heap & ClickableViewAccessibility 
     expect(yml).toContain('softprops/action-gh-release@v3');
     expect(yml).not.toContain('softprops/action-gh-release@v2');
     expect(yml).not.toContain('cache: gradle');
-    expect(yml).toContain('set +o pipefail');
+    expect(yml).toContain('PIPESTATUS[1]');
     expect(yml).toContain('compileDebugAndroidTestKotlin');
     expect(yml).toContain('dump badging');
     expect(yml).toContain("steps.keystore.outputs.has_signing == 'true'");
@@ -513,6 +515,12 @@ describe('Suite 145: v1.1.0 AGP 9.5.3 built-in Kotlin, API 37 & GitHub Release A
     expect(yml).toContain("make_latest: 'true'");
     expect(yml).toContain('Upload partial Android Artifacts on failure');
     expect(yml).toContain('Gradle 9.6.0 · Android SDK 37');
+    expect(yml).toContain('PIPESTATUS[1]');
+    expect(yml).not.toMatch(/yes\s*\|\s*sdkmanager\s+--licenses[^\n]*\|\|\s*true/);
+    expect(yml).not.toContain('"platforms;android-37"');
+    expect(yml).toContain('yes 2>/dev/null');
+    expect(yml).toContain('Configured AGP version');
+    expect(yml).toContain('Configured Gradle wrapper version');
   });
 });
 

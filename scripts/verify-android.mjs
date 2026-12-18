@@ -250,8 +250,17 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
     if (!yml.includes('aapt2') || !yml.includes('dump badging')) {
       failures.push('.github/workflows/android-release.yml must verify package ID and version via aapt2 dump badging');
     }
-    if (yml.includes('yes | sdkmanager --licenses') && !yml.includes('set +o pipefail')) {
-      failures.push('.github/workflows/android-release.yml must guard yes | sdkmanager --licenses with set +o pipefail');
+    if (/yes\s*\|\s*sdkmanager\s+--licenses[^\n]*\|\|\s*true/.test(yml)) {
+      failures.push('.github/workflows/android-release.yml must not swallow sdkmanager --licenses exit codes with || true (use yes 2>/dev/null | "$SDKMANAGER" --licenses + PIPESTATUS[1])');
+    }
+    if (!yml.includes('PIPESTATUS[1]')) {
+      failures.push('.github/workflows/android-release.yml must check license command exit status explicitly via PIPESTATUS[1]');
+    }
+    if (!yml.includes('sdk list --all') || !yml.includes('sdk install')) {
+      failures.push('.github/workflows/android-release.yml must inspect and install SDK packages via official Android CLI (sdk list --all / sdk install)');
+    }
+    if (/"platforms;android-37"/.test(yml)) {
+      failures.push('.github/workflows/android-release.yml must not hardcode legacy "platforms;android-37" without resolving minor-versioned platforms/android-37.0 from android sdk list --all');
     }
     if (/dump badging[^\n]*\|\s*head\b/.test(yml)) {
       failures.push('.github/workflows/android-release.yml must redirect aapt2 dump badging to a file instead of piping to head (prevents SIGPIPE)');

@@ -68,23 +68,170 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      # 6. Install Android SDK components matching app/build.gradle.kts
-      - name: Install Android SDK components
+      # 6. Verify official Android CLI, inspect stable SDK catalog, accept licenses cleanly & install packages
+      - name: Install Android SDK components (Android CLI)
         run: |
           set -euo pipefail
 
-          # Disable pipefail only for `yes | sdkmanager` so SIGPIPE when stdin closes cannot abort the step
-          (set +o pipefail; yes | sdkmanager --licenses >/dev/null 2>&1 || true)
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$SDK_ROOT" ] || [ ! -d "$SDK_ROOT" ]; then
+            echo "::error::Android SDK root (ANDROID_HOME/ANDROID_SDK_ROOT) is missing or invalid: '${SDK_ROOT}'"
+            exit 1
+          fi
 
-          sdkmanager \
-            "platform-tools" \
-            "platforms;android-37" \
-            "build-tools;36.0.0"
+          if [ -d "${SDK_ROOT}/cmdline-tools/latest/bin" ]; then
+            export PATH="${SDK_ROOT}/cmdline-tools/latest/bin:${PATH}"
+            echo "${SDK_ROOT}/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          fi
+          if [ -d "${SDK_ROOT}/platform-tools" ]; then
+            export PATH="${SDK_ROOT}/platform-tools:${PATH}"
+            echo "${SDK_ROOT}/platform-tools" >> "$GITHUB_PATH"
+          fi
 
-          (set +o pipefail; yes | sdkmanager --licenses >/dev/null 2>&1 || true)
+          echo "=== Java Runtime ==="
+          java -version
 
-          test -d "${ANDROID_HOME}/platforms/android-37"
-          test -d "${ANDROID_HOME}/build-tools/36.0.0"
+          ANDROID_CLI=$(command -v android || true)
+          if [ -z "$ANDROID_CLI" ]; then
+            ANDROID_CLI=$(find "${SDK_ROOT}/cmdline-tools" -maxdepth 3 -type f -name "android" 2>/dev/null | sort -V | tail -n 1 || true)
+          fi
+
+          SDKMANAGER=$(command -v sdkmanager || true)
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER=$(find "${SDK_ROOT}/cmdline-tools" -maxdepth 3 -type f -name "sdkmanager" 2>/dev/null | sort -V | tail -n 1 || true)
+          fi
+
+          # Accept SDK licenses without SIGPIPE noise and without hiding real non-zero exit codes
+          accept_licenses() {
+            if [ -n "$SDKMANAGER" ] && [ -x "$SDKMANAGER" ]; then
+              set +e
+              yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null
+              local sdk_status=${PIPESTATUS[1]}
+              set -e
+              if [ "$sdk_status" -ne 0 ]; then
+                echo "::error::Android SDK license acceptance failed (exit ${sdk_status})."
+                exit "$sdk_status"
+              fi
+            fi
+          }
+
+          accept_licenses
+
+          REQUIRED_API=$(grep -E '^[[:space:]]*compileSdk[[:space:]]*=' app/build.gradle.kts | head -n 1 | grep -oE '[0-9]+' || echo "37")
+          REQUIRED_BUILD_TOOLS="36.0.0"
+
+          if [ -n "$ANDROID_CLI" ] && [ -x "$ANDROID_CLI" ]; then
+            echo "=== Official Android CLI ==="
+            echo "Using Android CLI: ${ANDROID_CLI}"
+            "$ANDROID_CLI" --version
+            "$ANDROID_CLI" info
+
+            echo "=== Stable SDK Package Listing (filtered) ==="
+            "$ANDROID_CLI" sdk list --all | sed -r 's/\x1B\[[0-9;]*[mK]//g' > /tmp/android-sdk-list.txt
+            grep -E "(platforms[;/]android-${REQUIRED_API}|build-tools[;/]3[567]\.|platform-tools)" /tmp/android-sdk-list.txt | head -n 80 || true
+
+            PLATFORM_PKG=""
+            for candidate in "platforms/android-${REQUIRED_API}.0" "platforms/android-${REQUIRED_API}"; do
+              if grep -qE "(^|[[:space:]])${candidate}([[:space:]]|$|@)" /tmp/android-sdk-list.txt; then
+                PLATFORM_PKG="$candidate"
+                break
+              fi
+            done
+            if [ -z "$PLATFORM_PKG" ]; then
+              # Also check legacy semicolon format if CLI printed semicolons
+              for candidate in "platforms;android-${REQUIRED_API}.0" "platforms;android-${REQUIRED_API}"; do
+                if grep -qE "(^|[[:space:]])${candidate}([[:space:]]|$)" /tmp/android-sdk-list.txt; then
+                  PLATFORM_PKG="${candidate//;//}"
+                  break
+                fi
+              done
+            fi
+
+            if [ -z "$PLATFORM_PKG" ]; then
+              echo "::error::Stable Android SDK platform for API ${REQUIRED_API} was not found in 'android sdk list --all'."
+              echo "=== Available platforms/android-3* entries ==="
+              grep -E 'platforms[;/]android-3' /tmp/android-sdk-list.txt | head -n 50 || true
+              rm -f /tmp/android-sdk-list.txt
+              exit 1
+            fi
+
+            BUILD_TOOLS_PKG=""
+            for bt_candidate in "build-tools/${REQUIRED_BUILD_TOOLS}" "build-tools/${REQUIRED_API}.0.0"; do
+              if grep -qE "(^|[[:space:]])${bt_candidate}([[:space:]]|$|@)" /tmp/android-sdk-list.txt; then
+                BUILD_TOOLS_PKG="$bt_candidate"
+                break
+              fi
+            done
+            if [ -z "$BUILD_TOOLS_PKG" ]; then
+              for bt_candidate in "build-tools;${REQUIRED_BUILD_TOOLS}" "build-tools;${REQUIRED_API}.0.0"; do
+                if grep -qE "(^|[[:space:]])${bt_candidate}([[:space:]]|$)" /tmp/android-sdk-list.txt; then
+                  BUILD_TOOLS_PKG="${bt_candidate//;//}"
+                  break
+                fi
+              done
+            fi
+
+            if [ -z "$BUILD_TOOLS_PKG" ]; then
+              echo "::error::Required stable build-tools (${REQUIRED_BUILD_TOOLS}) not found in 'android sdk list --all'."
+              echo "=== Available build-tools/3* entries ==="
+              grep -E 'build-tools[;/]3' /tmp/android-sdk-list.txt | head -n 50 || true
+              rm -f /tmp/android-sdk-list.txt
+              exit 1
+            fi
+
+            rm -f /tmp/android-sdk-list.txt
+
+            echo "Installing verified stable SDK packages via Android CLI: platform-tools, ${PLATFORM_PKG}, ${BUILD_TOOLS_PKG}"
+            "$ANDROID_CLI" sdk install "platform-tools" "${PLATFORM_PKG}" "${BUILD_TOOLS_PKG}"
+          elif [ -n "$SDKMANAGER" ] && [ -x "$SDKMANAGER" ]; then
+            echo "::warning::Official 'android' CLI binary not found in runner image; using legacy sdkmanager with explicit versioned path lookup."
+            "$SDKMANAGER" --list | sed -r 's/\x1B\[[0-9;]*[mK]//g' > /tmp/android-sdk-list.txt
+            grep -E "(platforms;android-${REQUIRED_API}|build-tools;3[567]\.|platform-tools)" /tmp/android-sdk-list.txt | head -n 80 || true
+
+            PLATFORM_PKG=""
+            for candidate in "platforms;android-${REQUIRED_API}.0" "platforms;android-${REQUIRED_API}"; do
+              if grep -qE "(^|[[:space:]])${candidate}([[:space:]]|$)" /tmp/android-sdk-list.txt; then
+                PLATFORM_PKG="$candidate"
+                break
+              fi
+            done
+            if [ -z "$PLATFORM_PKG" ]; then
+              echo "::error::Stable Android SDK platform for API ${REQUIRED_API} was not found in sdkmanager --list."
+              grep -E 'platforms;android-3' /tmp/android-sdk-list.txt | head -n 50 || true
+              rm -f /tmp/android-sdk-list.txt
+              exit 1
+            fi
+
+            rm -f /tmp/android-sdk-list.txt
+            "$SDKMANAGER" "platform-tools" "${PLATFORM_PKG}" "build-tools;${REQUIRED_BUILD_TOOLS}"
+          else
+            echo "::error::Neither 'android' CLI nor 'sdkmanager' could be located under ${SDK_ROOT}."
+            exit 1
+          fi
+
+          accept_licenses
+
+          PLATFORM_JAR=""
+          for dir_name in "android-${REQUIRED_API}.0" "android-${REQUIRED_API}"; do
+            if [ -f "${SDK_ROOT}/platforms/${dir_name}/android.jar" ]; then
+              PLATFORM_JAR="${SDK_ROOT}/platforms/${dir_name}/android.jar"
+              echo "PSK_INSTALLED_PLATFORM=${dir_name}" >> "$GITHUB_ENV"
+              break
+            fi
+          done
+          if [ -z "$PLATFORM_JAR" ]; then
+            echo "::error::android.jar for API ${REQUIRED_API} not found under ${SDK_ROOT}/platforms/"
+            ls -la "${SDK_ROOT}/platforms/" || true
+            exit 1
+          fi
+
+          if [ ! -x "${SDK_ROOT}/build-tools/${REQUIRED_BUILD_TOOLS}/aapt2" ] && [ ! -d "${SDK_ROOT}/build-tools/${REQUIRED_API}.0.0" ]; then
+            echo "::error::Required build-tools executable missing under ${SDK_ROOT}/build-tools/"
+            ls -la "${SDK_ROOT}/build-tools/" || true
+            exit 1
+          fi
+
+          echo "Verified Android platform JAR: ${PLATFORM_JAR}"
 
       # 7. Setup Gradle 9.6.0 & ensure wrapper jar is available (Node 24 native)
       - name: Setup Gradle
@@ -92,10 +239,49 @@ jobs:
         with:
           gradle-version: '9.6.0'
 
-      # 8. Validate PSK Video Player Web PWA & Native Android structure
-      - name: Validate PSK Video Player project & version metadata
+      # 8. Pre-flight validate toolchain, AGP/Gradle compatibility & project metadata before running Gradle
+      - name: Validate PSK Video Player toolchain, SDK & version metadata
         run: |
           set -euo pipefail
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          echo "=== Pre-Flight Environment Summary ==="
+          java -version
+          if command -v android >/dev/null 2>&1; then
+            android --version
+          fi
+          echo "ANDROID_SDK_ROOT / ANDROID_HOME: ${SDK_ROOT}"
+          echo "Installed platforms:"
+          ls -1 "${SDK_ROOT}/platforms"
+          echo "Installed build-tools:"
+          ls -1 "${SDK_ROOT}/build-tools"
+
+          COMPILE_SDK=$(grep -E '^[[:space:]]*compileSdk[[:space:]]*=' app/build.gradle.kts | head -n 1 | grep -oE '[0-9]+')
+          TARGET_SDK=$(grep -E '^[[:space:]]*targetSdk[[:space:]]*=' app/build.gradle.kts | head -n 1 | grep -oE '[0-9]+')
+          AGP_VER=$(grep -E '^agp[[:space:]]*=' gradle/libs.versions.toml | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+          GRADLE_WRAPPER_VER=$(grep -E '^distributionUrl=' gradle/wrapper/gradle-wrapper.properties | sed -E 's/.*gradle-([0-9.]+)-.*/\1/')
+
+          echo "Required compileSdk: ${COMPILE_SDK} | targetSdk: ${TARGET_SDK}"
+          echo "Configured AGP version: ${AGP_VER}"
+          echo "Configured Gradle wrapper version: ${GRADLE_WRAPPER_VER}"
+
+          test -f "${SDK_ROOT}/platforms/android-${COMPILE_SDK}.0/android.jar" || test -f "${SDK_ROOT}/platforms/android-${COMPILE_SDK}/android.jar"
+
+          # Validate AGP/Gradle version matrix before invoking Gradle
+          case "${AGP_VER}" in
+            9.5.*)
+              if [ "$(printf '%s\n' "9.6.0" "${GRADLE_WRAPPER_VER}" | sort -V | head -n 1)" != "9.6.0" ]; then
+                echo "::error::AGP ${AGP_VER} requires Gradle >= 9.6.0, found ${GRADLE_WRAPPER_VER}."
+                exit 1
+              fi
+              ;;
+            9.6.*)
+              if [ "$(printf '%s\n' "9.9.3" "${GRADLE_WRAPPER_VER}" | sort -V | head -n 1)" != "9.9.3" ]; then
+                echo "::error::AGP ${AGP_VER} requires Gradle >= 9.9.3, found ${GRADLE_WRAPPER_VER}."
+                exit 1
+              fi
+              ;;
+          esac
 
           test -f package.json
           test -f bun.lock
@@ -110,7 +296,7 @@ jobs:
           test -f app/src/main/AndroidManifest.xml
 
           if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
-            gradle wrapper --gradle-version 9.6.0
+            gradle wrapper --gradle-version "${GRADLE_WRAPPER_VER}"
           fi
 
           chmod +x gradlew
