@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import com.psk.videoplayer.R
 import kotlin.math.roundToInt
@@ -46,6 +47,7 @@ import kotlin.math.roundToInt
  * In-app draggable and resizable floating playback window operating strictly
  * inside application boundaries without unnecessary SYSTEM_ALERT_WINDOW permission.
  */
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun InAppFloatingPlayer(
     player: Player,

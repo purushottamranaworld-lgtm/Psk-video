@@ -97,10 +97,8 @@ fun VideoDetailsScreen(
                 modifier = Modifier.padding(24.dp),
                 style = MaterialTheme.typography.bodyLarge
             )
-            return
-        }
-
-        LazyColumn(
+        } else {
+            LazyColumn(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -192,6 +190,7 @@ fun VideoDetailsScreen(
                 MetaRow("Codec", video.videoCodec ?: "Inspect during playback")
                 MetaRow("Watched Status", if (video.isWatched) "Completed" else if (video.lastPositionMs > 0) "In progress (${Formatters.formatDuration(video.lastPositionMs)})" else "Unwatched")
             }
+        }
         }
     }
 

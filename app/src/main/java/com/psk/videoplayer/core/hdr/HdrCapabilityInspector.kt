@@ -6,6 +6,7 @@ import android.os.Build
 import android.view.Display
 import androidx.media3.common.C
 import androidx.media3.common.ColorInfo
+import androidx.media3.common.util.UnstableApi
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -38,6 +39,7 @@ data class HdrPlaybackAssessment(
     val explanation: String
 )
 
+@androidx.annotation.OptIn(UnstableApi::class)
 @Singleton
 class HdrCapabilityInspector @Inject constructor(
     @ApplicationContext private val context: Context
@@ -49,10 +51,9 @@ class HdrCapabilityInspector @Inject constructor(
         }
         val hdrCaps = targetDisplay?.hdrCapabilities
         val types = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            targetDisplay?.mode?.supportedHdrTypes?.toSet() ?: hdrCaps?.supportedHdrTypes?.toSet().orEmpty()
+            targetDisplay?.mode?.supportedHdrTypes?.toSet() ?: legacySupportedHdrTypes(hdrCaps)
         } else {
-            @Suppress("DEPRECATION")
-            hdrCaps?.supportedHdrTypes?.toSet().orEmpty()
+            legacySupportedHdrTypes(hdrCaps)
         }
 
         return DisplayHdrCapabilities(
@@ -64,6 +65,11 @@ class HdrCapabilityInspector @Inject constructor(
             maxLuminanceNits = hdrCaps?.desiredMaxLuminance ?: 0f,
             minLuminanceNits = hdrCaps?.desiredMinLuminance ?: 0f
         )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun legacySupportedHdrTypes(hdrCaps: Display.HdrCapabilities?): Set<Int> {
+        return hdrCaps?.supportedHdrTypes?.toSet().orEmpty()
     }
 
     fun detectContentFormat(colorInfo: ColorInfo?, sampleMimeType: String?, codecs: String?): ContentHdrFormat {

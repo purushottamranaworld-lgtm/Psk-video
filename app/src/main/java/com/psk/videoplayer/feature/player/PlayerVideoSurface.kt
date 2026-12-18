@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.common.text.Cue
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.psk.videoplayer.R
@@ -37,6 +38,7 @@ import com.psk.videoplayer.core.datastore.AspectRatioMode
 import com.psk.videoplayer.core.datastore.PskUserPreferences
 import com.psk.videoplayer.core.hdr.FrameRateController
 
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun PlayerVideoSurface(
     player: Player,
@@ -131,6 +133,7 @@ fun PlayerVideoSurface(
     }
 }
 
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 private fun SubtitleCueOverlay(
     cues: List<Cue>,

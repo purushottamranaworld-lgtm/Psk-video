@@ -3,6 +3,7 @@ package com.psk.videoplayer
 import android.content.Context
 import androidx.media3.common.C
 import androidx.media3.common.ColorInfo
+import androidx.media3.common.util.UnstableApi
 import com.google.common.truth.Truth.assertThat
 import com.psk.videoplayer.core.hdr.ContentHdrFormat
 import com.psk.videoplayer.core.hdr.HdrCapabilityInspector
@@ -17,6 +18,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
+@androidx.annotation.OptIn(UnstableApi::class)
 @RunWith(RobolectricTestRunner::class)
 class BackupSerializationAndHdrTest {
 

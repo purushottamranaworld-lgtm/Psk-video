@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.psk.videoplayer.R
@@ -13,6 +14,7 @@ import com.psk.videoplayer.playback.controller.PskPlaybackController
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
+@androidx.annotation.OptIn(UnstableApi::class)
 @AndroidEntryPoint
 class PskMediaSessionService : MediaSessionService() {
 

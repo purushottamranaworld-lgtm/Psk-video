@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.psk.videoplayer.MainViewModel
 import com.psk.videoplayer.core.common.Formatters
+import java.util.Locale
 
 private enum class OnlineTab(val label: String) {
     STREAMS("Streams"),
@@ -112,7 +113,7 @@ fun OnlineScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(OnlineTab.entries) { tab ->
+            items(OnlineTab.entries, key = { it.name }) { tab ->
                 FilterChip(
                     selected = activeTab == tab,
                     onClick = { activeTab = tab },
@@ -318,7 +319,7 @@ fun OnlineScreen(
                                         FilterChip(
                                             selected = subLang == code,
                                             onClick = { subLang = code },
-                                            label = { Text(code.uppercase()) }
+                                            label = { Text(code.uppercase(Locale.US)) }
                                         )
                                     }
                                 }
@@ -338,10 +339,10 @@ fun OnlineScreen(
                             }
                         }
                     }
-                    items(onlineSubtitles) { res ->
+                    items(onlineSubtitles, key = { it.fileId }) { res ->
                         ListItem(
                             headlineContent = { Text(res.releaseName) },
-                            supportingContent = { Text("${res.language.uppercase()} • ${res.format} • ${res.downloadCount} downloads") },
+                            supportingContent = { Text("${res.language.uppercase(Locale.US)} • ${res.format} • ${res.downloadCount} downloads") },
                             trailingContent = {
                                 OutlinedButton(onClick = { viewModel.downloadOnlineSubtitle(res) }) {
                                     Text("Save")

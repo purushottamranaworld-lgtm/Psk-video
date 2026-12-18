@@ -1,18 +1,56 @@
 # PSK Video Player R8/ProGuard rules
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+-keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
 
-# Media3 / ExoPlayer
+# Enum preservation for DataStore enumValueOf / Room AspectRatioMode.valueOf
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
+# Entry points & Android components instantiated by system / Hilt
+-keep class com.psk.videoplayer.PskApplication { *; }
+-keep class com.psk.videoplayer.MainActivity { *; }
+-keep class com.psk.videoplayer.feature.player.PlayerActivity { *; }
+-keep class com.psk.videoplayer.playback.service.PskMediaSessionService { *; }
+-keep class com.psk.videoplayer.feature.widgets.ContinueWatchingWidgetProvider { *; }
+-keep class com.psk.videoplayer.data.scanner.LibraryScanWorker { *; }
+
+# Dagger / Hilt & AssistedInject / WorkManager
+-keepclassmembers class * {
+    @javax.inject.* *;
+}
+-keep @dagger.hilt.android.lifecycle.HiltViewModel class * { *; }
+-keep @androidx.hilt.work.HiltWorker class * { *; }
+-keepclassmembers class * extends androidx.lifecycle.ViewModel {
+    <init>(...);
+}
+-keepclassmembers class * extends androidx.work.ListenableWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+-dontwarn dagger.hilt.**
+
+# Media3 / ExoPlayer & custom PCM audio processors
 -keep class androidx.media3.** { *; }
+-keep class com.psk.videoplayer.playback.engine.** { *; }
+-keep class androidx.media3.ui.PlayerView { *; }
+-keep class androidx.mediarouter.** { *; }
 -dontwarn androidx.media3.**
+-dontwarn androidx.mediarouter.**
 
 # Room
 -keep class * extends androidx.room.RoomDatabase
--keep @androidx.room.Entity class *
+-keep class * extends androidx.room.RoomDatabase$Callback
+-keep @androidx.room.Dao interface * { *; }
+-keep @androidx.room.Entity class * { *; }
 -dontwarn androidx.room.paging.**
 
+# Coil VideoFrameDecoder & Biometric
+-keep class coil.decode.VideoFrameDecoder { *; }
+-keep class androidx.biometric.** { *; }
+
 # Kotlinx Serialization
--keepattributes *Annotation*, InnerClasses
 -dontnote kotlinx.serialization.AnnotationsKt
 -keepclassmembers class kotlinx.serialization.json.** {
     *** Companion;
@@ -35,4 +73,3 @@
 -dontwarn javax.annotation.**
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn org.codehaus.mojo.animal_sniffer.**
-

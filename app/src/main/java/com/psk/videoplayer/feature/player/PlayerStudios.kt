@@ -61,6 +61,7 @@ import com.psk.videoplayer.core.datastore.OrientationMode
 import com.psk.videoplayer.core.datastore.PskUserPreferences
 import com.psk.videoplayer.feature.casting.CastDeviceItem
 import com.psk.videoplayer.playback.controller.PskPlaybackState
+import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -152,7 +153,7 @@ private fun SubtitleStudioSheet(
             )
         }
 
-        items(state.subtitleTracks) { track ->
+        items(state.subtitleTracks, key = { it.id }) { track ->
             ListItem(
                 headlineContent = { Text(track.label) },
                 supportingContent = { Text(listOfNotNull(track.language, track.codec).joinToString(" • ")) },
@@ -187,7 +188,7 @@ private fun SubtitleStudioSheet(
                                     onClick = { viewModel.translateExternalSubtitle(sub, selectedLang) },
                                     enabled = !extras.subtitleTranslating
                                 ) {
-                                    Icon(Icons.Rounded.Translate, contentDescription = "Translate to ${selectedLang.uppercase()}")
+                                    Icon(Icons.Rounded.Translate, contentDescription = "Translate to ${selectedLang.uppercase(Locale.US)}")
                                 }
                             }
                             IconButton(onClick = { viewModel.removeLocalSubtitle(sub) }) {
@@ -288,7 +289,7 @@ private fun SubtitleStudioSheet(
                     FilterChip(
                         selected = selectedLang == code,
                         onClick = { selectedLang = code },
-                        label = { Text(code.uppercase()) }
+                        label = { Text(code.uppercase(Locale.US)) }
                     )
                 }
             }
@@ -311,10 +312,10 @@ private fun SubtitleStudioSheet(
             }
         }
 
-        items(extras.onlineSubtitleResults) { res ->
+        items(extras.onlineSubtitleResults, key = { it.fileId }) { res ->
             ListItem(
                 headlineContent = { Text(res.releaseName) },
-                supportingContent = { Text("${res.language.uppercase()} • ${res.format} • ${res.downloadCount} downloads") },
+                supportingContent = { Text("${res.language.uppercase(Locale.US)} • ${res.format} • ${res.downloadCount} downloads") },
                 trailingContent = {
                     Button(onClick = { viewModel.downloadAndApplyOnlineSubtitle(res) }) {
                         Text("Apply")
@@ -351,9 +352,9 @@ private fun AudioStudioSheet(
                 modifier = Modifier.clickable { viewModel.selectAudioTrack(null) }
             )
         }
-        items(state.audioTracks) { track ->
+        items(state.audioTracks, key = { it.id }) { track ->
             val details = listOfNotNull(
-                track.language?.uppercase(),
+                track.language?.uppercase(Locale.US),
                 track.codec,
                 if (track.channelCount > 0) "${track.channelCount} ch" else null,
                 if (track.sampleRateHz > 0) "${track.sampleRateHz} Hz" else null,
@@ -436,7 +437,7 @@ private fun SpeedStudioSheet(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Playback Speed: ${String.format("%.2fx", state.playbackSpeed)}", style = MaterialTheme.typography.titleLarge)
+            Text("Playback Speed: ${String.format(Locale.US, "%.2fx", state.playbackSpeed)}", style = MaterialTheme.typography.titleLarge)
             TextButton(onClick = { viewModel.setSpeed(1.0f) }) { Text("Reset 1.0x") }
         }
         Slider(
@@ -491,7 +492,7 @@ private fun DisplayStudioSheet(
                 )
             }
         }
-        Text("Zoom: ${String.format("%.2fx", state.zoomScale)}")
+        Text("Zoom: ${String.format(Locale.US, "%.2fx", state.zoomScale)}")
         Slider(
             value = state.zoomScale,
             onValueChange = { viewModel.setZoomAndPan(it, state.panX, state.panY) },
@@ -617,7 +618,7 @@ private fun DecoderStudioSheet(
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             Text("Device MediaCodec Video Decoders (${extras.availableDecoders.size})", style = MaterialTheme.typography.titleMedium)
         }
-        items(extras.availableDecoders) { dec ->
+        items(extras.availableDecoders, key = { it.name }) { dec ->
             ListItem(
                 headlineContent = { Text(dec.name) },
                 supportingContent = {
@@ -703,7 +704,7 @@ private fun BookmarksStudioSheet(
             }
             HorizontalDivider(modifier = Modifier.padding(top = 6.dp))
         }
-        items(extras.bookmarks) { bm ->
+        items(extras.bookmarks, key = { it.id }) { bm ->
             ListItem(
                 headlineContent = { Text(bm.label) },
                 supportingContent = {

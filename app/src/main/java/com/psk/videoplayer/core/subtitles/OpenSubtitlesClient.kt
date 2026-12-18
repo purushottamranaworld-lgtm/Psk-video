@@ -13,6 +13,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.MediaType.Companion.toMediaType
 import java.io.File
 import java.net.URLEncoder
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -113,7 +114,7 @@ class OpenSubtitlesClient @Inject constructor(
                 val items = parsed.data.mapNotNull { item ->
                     val attrs = item.attributes ?: return@mapNotNull null
                     val file = attrs.files.firstOrNull() ?: return@mapNotNull null
-                    val format = file.fileName?.substringAfterLast('.', "srt")?.uppercase() ?: "SRT"
+                    val format = file.fileName?.substringAfterLast('.', "srt")?.uppercase(Locale.US) ?: "SRT"
                     OnlineSubtitleResult(
                         fileId = file.fileId,
                         title = attrs.featureDetails?.title ?: cleanQuery,
@@ -157,7 +158,7 @@ class OpenSubtitlesClient @Inject constructor(
             }
 
             val subDir = File(context.filesDir, "subtitles").apply { mkdirs() }
-            val ext = result.format.lowercase().ifBlank { "srt" }
+            val ext = result.format.lowercase(Locale.US).ifBlank { "srt" }
             val outFile = File(subDir, "os_${result.fileId}_${result.language}.$ext")
             client.newCall(Request.Builder().url(link).get().build()).execute().use { dlResp ->
                 if (!dlResp.isSuccessful) {

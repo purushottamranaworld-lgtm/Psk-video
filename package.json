@@ -11,7 +11,8 @@
     "lint": "tsc --noEmit",
     "test": "vitest run",
     "verify:assets": "node scripts/verify-assets.mjs",
-    "verify:budget": "node scripts/verify-budget.mjs"
+    "verify:budget": "node scripts/verify-budget.mjs",
+    "verify:android": "node scripts/verify-android.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

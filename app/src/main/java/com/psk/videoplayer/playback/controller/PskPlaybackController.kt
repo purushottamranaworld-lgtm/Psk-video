@@ -2,6 +2,7 @@ package com.psk.videoplayer.playback.controller
 
 import androidx.media3.common.Player
 import androidx.media3.common.text.Cue
+import androidx.media3.common.util.UnstableApi
 import com.psk.videoplayer.core.common.PskErrorInfo
 import com.psk.videoplayer.core.datastore.AspectRatioMode
 import com.psk.videoplayer.core.datastore.DecoderMode
@@ -73,6 +74,7 @@ data class VideoTechnicalStats(
     val droppedFrames: Int = 0
 )
 
+@androidx.annotation.OptIn(UnstableApi::class)
 data class PskPlaybackState(
     val queue: List<PlaybackMediaItem> = emptyList(),
     val currentIndex: Int = -1,
@@ -108,6 +110,7 @@ data class PskPlaybackState(
     val isFloatingPlayerVisible: Boolean = false
 )
 
+@androidx.annotation.OptIn(UnstableApi::class)
 interface PskPlaybackController {
     val state: StateFlow<PskPlaybackState>
     val media3Player: Player

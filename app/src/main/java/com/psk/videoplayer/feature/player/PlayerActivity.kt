@@ -26,6 +26,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
@@ -36,6 +37,7 @@ import com.psk.videoplayer.core.designsystem.PskTheme
 import com.psk.videoplayer.playback.service.PskMediaSessionService
 import dagger.hilt.android.AndroidEntryPoint
 
+@androidx.annotation.OptIn(UnstableApi::class)
 @AndroidEntryPoint
 class PlayerActivity : AppCompatActivity() {
 

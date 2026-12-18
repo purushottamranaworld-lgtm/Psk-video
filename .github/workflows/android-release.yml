@@ -134,12 +134,13 @@ jobs:
           bun install --frozen-lockfile
           echo "Frozen lockfile verification successful."
 
-      # 10. Typecheck & execute all Web/PWA Vitest suites
-      - name: Lint and test PSK Video Player Web PWA
+      # 10. Typecheck, run Web/PWA Vitest suites & Android static preflight
+      - name: Lint, test Web PWA & run Android preflight
         run: |
           set -euo pipefail
           bun run lint
           bun run test
+          bun run verify:android
 
       # 11. Build Web PWA & verify assets and bundle budgets
       - name: Build PSK Video Player Web PWA
@@ -251,11 +252,18 @@ jobs:
           ./gradlew testDebugUnitTest --no-daemon
           ./gradlew lintDebug --no-daemon
 
-      # 15b. Print Lint summary directly in CI logs if lint failed
-      - name: Print Android Lint diagnostics on failure
+      # 15b. Print Unit Test failures & Android Lint errors first in CI logs
+      - name: Print Android Test & Lint diagnostics on failure
         if: failure()
         run: |
+          if [ -d app/build/test-results/testDebugUnitTest ]; then
+            echo "=== Unit Test Failure Summary ==="
+            grep -rnE '<failure|<error' app/build/test-results/testDebugUnitTest || true
+          fi
           if [ -f app/build/reports/lint-results-debug.txt ]; then
+            echo "=== Android Lint Error Lines (Top Summary) ==="
+            grep -nE 'Error:|Fatal:' app/build/reports/lint-results-debug.txt || true
+            echo "=== Full Android Lint Report ==="
             cat app/build/reports/lint-results-debug.txt
           fi
 
@@ -284,6 +292,12 @@ jobs:
         run: |
           set -euo pipefail
           ./gradlew clean assembleRelease bundleRelease --no-daemon
+
+      # 17b. Print Release lint/build diagnostics on failure
+      - name: Print Android Release diagnostics on failure
+        if: failure()
+        run: |
+          find app/build/reports -name "lint-results-release*.txt" -exec sh -c 'echo "=== $1 ==="; grep -nE "Error:|Fatal:" "$1" || true; cat "$1"' _ {} \; || true
 
       # 18. Package, verify cryptographic signatures & compute SHA-256 checksums
       - name: Package & Verify Android Artifacts

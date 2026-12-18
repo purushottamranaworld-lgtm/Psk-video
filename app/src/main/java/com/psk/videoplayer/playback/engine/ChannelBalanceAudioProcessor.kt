@@ -3,6 +3,7 @@ package com.psk.videoplayer.playback.engine
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
+import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 
@@ -10,6 +11,7 @@ import kotlin.math.roundToInt
  * Real-time stereo Left/Right channel balance processor for PCM 16-bit audio.
  * balance = -1.0f (left only), 0.0f (center), +1.0f (right only).
  */
+@androidx.annotation.OptIn(UnstableApi::class)
 class ChannelBalanceAudioProcessor : BaseAudioProcessor() {
     @Volatile
     private var balance: Float = 0.0f

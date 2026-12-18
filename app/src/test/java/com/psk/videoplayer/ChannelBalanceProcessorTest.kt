@@ -2,12 +2,14 @@ package com.psk.videoplayer
 
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.util.UnstableApi
 import com.google.common.truth.Truth.assertThat
 import com.psk.videoplayer.playback.engine.ChannelBalanceAudioProcessor
 import org.junit.Test
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
+@androidx.annotation.OptIn(UnstableApi::class)
 class ChannelBalanceProcessorTest {
 
     @Test

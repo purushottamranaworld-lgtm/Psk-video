@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.util.UnstableApi
 import com.psk.videoplayer.core.artwork.ThumbnailEngine
 import com.psk.videoplayer.core.common.Formatters
 import com.psk.videoplayer.core.common.PskErrorCategory
@@ -50,6 +51,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Locale
 import javax.inject.Inject
 
 enum class PlayerSheetType {
@@ -87,6 +89,7 @@ data class PlayerUiExtras(
     val localUiError: PskErrorInfo? = null
 )
 
+@androidx.annotation.OptIn(UnstableApi::class)
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -311,7 +314,7 @@ class PlayerViewModel @Inject constructor(
             )
             result.onSuccess { outFile ->
                 val outUri = Uri.fromFile(outFile).toString()
-                val label = "${sub.displayName} [Translated ${targetLanguageCode.uppercase()}]"
+                val label = "${sub.displayName} [Translated ${targetLanguageCode.uppercase(Locale.US)}]"
                 libraryRepository.addExternalSubtitle(
                     mediaId = current.mediaId,
                     uri = outUri,
@@ -560,7 +563,7 @@ class PlayerViewModel @Inject constructor(
     }
 
     private fun mimeTypeForSubtitleFormat(format: String): String {
-        return when (format.uppercase()) {
+        return when (format.uppercase(Locale.US)) {
             "SRT" -> androidx.media3.common.MimeTypes.APPLICATION_SUBRIP
             "ASS", "SSA" -> androidx.media3.common.MimeTypes.TEXT_SSA
             "VTT" -> androidx.media3.common.MimeTypes.TEXT_VTT

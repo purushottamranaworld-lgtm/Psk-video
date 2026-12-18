@@ -11,6 +11,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.xmlpull.v1.XmlPullParser
 import java.io.StringReader
 import java.net.URLDecoder
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -96,7 +97,7 @@ class WebDavClient @Inject constructor() {
 
             var eventType = parser.eventType
             while (eventType != XmlPullParser.END_DOCUMENT) {
-                val tag = parser.name?.lowercase().orEmpty()
+                val tag = parser.name?.lowercase(Locale.US).orEmpty()
                 when (eventType) {
                     XmlPullParser.START_TAG -> when (tag) {
                         "response" -> {
@@ -125,7 +126,7 @@ class WebDavClient @Inject constructor() {
                                 URLDecoder.decode(entryPath.substringAfterLast('/'), "UTF-8")
                             }.getOrDefault(entryPath.substringAfterLast('/'))
                         }
-                        val ext = decodedName.substringAfterLast('.', "").lowercase()
+                        val ext = decodedName.substringAfterLast('.', "").lowercase(Locale.US)
                         if (!isSelf && decodedName.isNotBlank() && (isCollection || ext in videoExts)) {
                             results.add(
                                 WebDavEntry(

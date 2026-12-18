@@ -1,0 +1,346 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {pathToFileURL} from 'node:url';
+
+function walkFiles(dir, predicate) {
+  if (!fs.existsSync(dir)) return [];
+  const results = [];
+  for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walkFiles(full, predicate));
+    } else if (entry.isFile() && (!predicate || predicate(full))) {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+/**
+ * Strips Kotlin comments and string literals (regular + raw triple-quoted)
+ * while preserving newlines so syntax structural checks have zero string/comment false positives.
+ */
+function stripKotlinLiteralsAndComments(src) {
+  let out = '';
+  let i = 0;
+  let lineComment = false;
+  let blockDepth = 0;
+  let inRawString = false;
+  let inString = false;
+  let inChar = false;
+
+  while (i < src.length) {
+    const ch = src[i];
+    const next = src[i + 1] ?? '';
+    const next3 = src.slice(i, i + 3);
+
+    if (lineComment) {
+      if (ch === '\n') {
+        lineComment = false;
+        out += '\n';
+      }
+      i++;
+      continue;
+    }
+
+    if (blockDepth > 0) {
+      if (ch === '/' && next === '*') {
+        blockDepth++;
+        i += 2;
+      } else if (ch === '*' && next === '/') {
+        blockDepth--;
+        i += 2;
+      } else {
+        if (ch === '\n') out += '\n';
+        i++;
+      }
+      continue;
+    }
+
+    if (inRawString) {
+      if (next3 === '"""') {
+        inRawString = false;
+        i += 3;
+      } else {
+        if (ch === '\n') out += '\n';
+        i++;
+      }
+      continue;
+    }
+
+    if (inString) {
+      if (ch === '\\') {
+        i += 2;
+        continue;
+      }
+      if (ch === '"') {
+        inString = false;
+      } else if (ch === '\n') {
+        out += '\n';
+      }
+      i++;
+      continue;
+    }
+
+    if (inChar) {
+      if (ch === '\\') {
+        i += 2;
+        continue;
+      }
+      if (ch === '\'') {
+        inChar = false;
+      }
+      i++;
+      continue;
+    }
+
+    if (ch === '/' && next === '/') {
+      lineComment = true;
+      i += 2;
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      blockDepth = 1;
+      i += 2;
+      continue;
+    }
+    if (next3 === '"""') {
+      inRawString = true;
+      i += 3;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      i++;
+      continue;
+    }
+    if (ch === '\'') {
+      inChar = true;
+      i++;
+      continue;
+    }
+
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
+function checkBalancedDelimiters(stripped) {
+  const stack = [];
+  const pairs = {'{': '}', '(': ')', '[': ']'};
+  const closing = {'}': '{', ')': '(', ']': '['};
+  let line = 1;
+
+  for (let i = 0; i < stripped.length; i++) {
+    const ch = stripped[i];
+    if (ch === '\n') {
+      line++;
+    } else if (pairs[ch]) {
+      stack.push({ch, line});
+    } else if (closing[ch]) {
+      const top = stack.pop();
+      if (!top || top.ch !== closing[ch]) {
+        return `Unmatched '${ch}' around line ${line}`;
+      }
+    }
+  }
+  if (stack.length > 0) {
+    const last = stack[stack.length - 1];
+    return `Unclosed '${last.ch}' opened at line ${last.line}`;
+  }
+  return null;
+}
+
+export function verifyAndroidProject(rootDir = process.cwd()) {
+  const failures = [];
+  const rel = (p) => path.relative(rootDir, p).replaceAll('\\', '/');
+
+  // 1. Required Android build and config files
+  const requiredFiles = [
+    'gradlew',
+    'settings.gradle.kts',
+    'build.gradle.kts',
+    'gradle.properties',
+    'gradle/libs.versions.toml',
+    'app/build.gradle.kts',
+    'app/proguard-rules.pro',
+    'app/src/main/AndroidManifest.xml',
+  ];
+  for (const rf of requiredFiles) {
+    const full = path.join(rootDir, rf);
+    if (!fs.existsSync(full) || fs.statSync(full).size === 0) {
+      failures.push(`Missing or empty required Android file: ${rf}`);
+    }
+  }
+
+  // 2. Gradle configuration safety checks
+  const appGradlePath = path.join(rootDir, 'app/build.gradle.kts');
+  if (fs.existsSync(appGradlePath)) {
+    const appGradle = fs.readFileSync(appGradlePath, 'utf8');
+    if (appGradle.includes('-opt-in=androidx.media3.common.util.UnstableApi')) {
+      failures.push(
+        'app/build.gradle.kts must not pass -opt-in=androidx.media3.common.util.UnstableApi (use @androidx.annotation.OptIn(UnstableApi::class) instead)',
+      );
+    }
+    if (!appGradle.includes('abortOnError = true')) {
+      failures.push('app/build.gradle.kts must enable lint { abortOnError = true }');
+    }
+  }
+
+  // 3. ProGuard / R8 keep rules for release APK/AAB
+  const proguardPath = path.join(rootDir, 'app/proguard-rules.pro');
+  if (fs.existsSync(proguardPath)) {
+    const proguard = fs.readFileSync(proguardPath, 'utf8');
+    const requiredRules = [
+      {token: '-keepclassmembers enum *', desc: 'enum values()/valueOf keep rule'},
+      {token: 'ContinueWatchingWidgetProvider', desc: 'AppWidgetProvider keep rule'},
+      {token: 'androidx.media3.**', desc: 'Media3 keep rule'},
+      {token: 'RoomDatabase', desc: 'RoomDatabase keep rule'},
+      {token: 'HiltViewModel', desc: 'HiltViewModel keep rule'},
+      {token: 'HiltWorker', desc: 'HiltWorker keep rule'},
+      {token: 'kotlinx.serialization', desc: 'Kotlinx Serialization keep rule'},
+    ];
+    for (const rule of requiredRules) {
+      if (!proguard.includes(rule.token)) {
+        failures.push(`app/proguard-rules.pro is missing required rule (${rule.desc}: ${rule.token})`);
+      }
+    }
+  }
+
+  // 4. Adaptive icon monochrome check & values/themes.xml API level check
+  for (const iconName of ['ic_launcher.xml', 'ic_launcher_round.xml']) {
+    const iconPath = path.join(rootDir, 'app/src/main/res/mipmap-anydpi-v26', iconName);
+    if (fs.existsSync(iconPath)) {
+      const content = fs.readFileSync(iconPath, 'utf8');
+      if (!content.includes('<monochrome')) {
+        failures.push(`${rel(iconPath)} is missing <monochrome> adaptive icon tag`);
+      }
+    }
+  }
+
+  const baseThemesPath = path.join(rootDir, 'app/src/main/res/values/themes.xml');
+  if (fs.existsSync(baseThemesPath)) {
+    const baseThemes = fs.readFileSync(baseThemesPath, 'utf8');
+    if (baseThemes.includes('windowLayoutInDisplayCutoutMode')) {
+      failures.push('res/values/themes.xml must not contain API 28 windowLayoutInDisplayCutoutMode (keep in values-v28/themes.xml)');
+    }
+  }
+
+  // 5. AndroidManifest.xml resource reference verification
+  const manifestPath = path.join(rootDir, 'app/src/main/AndroidManifest.xml');
+  const resDir = path.join(rootDir, 'app/src/main/res');
+  if (fs.existsSync(manifestPath)) {
+    const manifest = fs.readFileSync(manifestPath, 'utf8');
+    for (const match of manifest.matchAll(/@(xml|layout|drawable|mipmap)\/([a-zA-Z0-9_]+)/g)) {
+      const [, folder, name] = match;
+      const candidates =
+        folder === 'mipmap'
+          ? [path.join(resDir, 'mipmap-anydpi-v26', `${name}.xml`)]
+          : [path.join(resDir, folder, `${name}.xml`), path.join(resDir, folder, `${name}.png`)];
+      if (!candidates.some((c) => fs.existsSync(c))) {
+        failures.push(`AndroidManifest.xml references missing resource @${folder}/${name}`);
+      }
+    }
+  }
+
+  // 6. Kotlin source static safety checks across main, test, and androidTest
+  const ktRoots = [
+    {dir: path.join(rootDir, 'app/src/main/java'), sourceSet: 'main'},
+    {dir: path.join(rootDir, 'app/src/test/java'), sourceSet: 'test'},
+    {dir: path.join(rootDir, 'app/src/androidTest/java'), sourceSet: 'androidTest'},
+  ];
+
+  const deprecatedAutoMirroredIcons = [
+    'Icons.Rounded.PlaylistAdd',
+    'Icons.Rounded.VolumeUp',
+    'Icons.Rounded.ArrowBack',
+  ];
+
+  let kotlinFileCount = 0;
+
+  for (const {dir, sourceSet} of ktRoots) {
+    const ktFiles = walkFiles(dir, (f) => f.endsWith('.kt'));
+    for (const ktFile of ktFiles) {
+      kotlinFileCount++;
+      const src = fs.readFileSync(ktFile, 'utf8');
+      const stripped = stripKotlinLiteralsAndComments(src);
+      const fileRel = rel(ktFile);
+
+      // 6a. Package path consistency
+      const pkgMatch = src.match(/^package\s+([a-zA-Z0-9_.]+)/m);
+      if (!pkgMatch) {
+        failures.push(`${fileRel}: missing package declaration`);
+      } else {
+        const expectedDir = path.join(dir, ...pkgMatch[1].split('.'));
+        if (path.dirname(ktFile) !== expectedDir) {
+          failures.push(`${fileRel}: package '${pkgMatch[1]}' does not match directory path`);
+        }
+      }
+
+      // 6b. Balanced delimiters
+      const balanceErr = checkBalancedDelimiters(stripped);
+      if (balanceErr) {
+        failures.push(`${fileRel}: ${balanceErr}`);
+      }
+
+      // 6c. Media3 @UnstableApi opt-in enforcement (Android Lint UnsafeOptInUsageError prevention)
+      if (/import\s+androidx\.media3\./.test(src) && !src.includes('@androidx.annotation.OptIn(UnstableApi::class)')) {
+        failures.push(
+          `${fileRel}: imports androidx.media3.* without @androidx.annotation.OptIn(UnstableApi::class)`,
+        );
+      }
+
+      // 6d. Locale safety (Android Lint DefaultLocale prevention)
+      for (const fmtMatch of src.matchAll(/String\.format\(\s*([^,)]+)/g)) {
+        const firstArg = fmtMatch[1].trim();
+        if (!firstArg.startsWith('Locale.')) {
+          failures.push(`${fileRel}: unqualified String.format(...) without Locale (found arg '${firstArg}')`);
+        }
+      }
+      if (/\.(?:lowercase|uppercase)\(\)/.test(src)) {
+        failures.push(`${fileRel}: locale-sensitive parameterless .lowercase()/.uppercase() without Locale`);
+      }
+
+      // 6e. Deprecated Compose AutoMirrored icons check
+      for (const badIcon of deprecatedAutoMirroredIcons) {
+        if (src.includes(badIcon)) {
+          failures.push(`${fileRel}: uses deprecated '${badIcon}' instead of AutoMirrored equivalent`);
+        }
+      }
+
+      // 6f. Forbidden Robolectric / Compose test imports
+      if (sourceSet === 'test' && src.includes('ApplicationProvider')) {
+        failures.push(`${fileRel}: uses ApplicationProvider without test-core dep (use RuntimeEnvironment.getApplication())`);
+      }
+
+      // 6g. Non-local labeled returns inside Compose gesture handlers
+      for (const fnMatch of src.matchAll(/detect(?:Tap|Drag|HorizontalDrag|Transform)Gestures\s*\(/g)) {
+        const snippet = src.slice(fnMatch.index, fnMatch.index + 800);
+        if (/return@detect(?:Tap|Drag|HorizontalDrag|Transform)Gestures/.test(snippet)) {
+          failures.push(`${fileRel}: contains prohibited labeled return inside ${fnMatch[0]} handler`);
+        }
+      }
+    }
+  }
+
+  if (kotlinFileCount === 0) {
+    failures.push('No Kotlin source files found under app/src/');
+  }
+
+  return {ok: failures.length === 0, failures, kotlinFileCount};
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const result = verifyAndroidProject(process.cwd());
+  if (!result.ok) {
+    console.error('❌ PSK Video Player Android static preflight verification failed:');
+    for (const item of result.failures) {
+      console.error(`  - ${item}`);
+    }
+    process.exit(1);
+  }
+  console.log(
+    `✅ PSK Video Player Android static preflight passed: ${result.kotlinFileCount} Kotlin files, manifest, resources, Opt-Ins, Locale rules, and ProGuard rules verified.`,
+  );
+}

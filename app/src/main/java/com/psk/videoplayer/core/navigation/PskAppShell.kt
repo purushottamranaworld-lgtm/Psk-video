@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.util.UnstableApi
 import com.psk.videoplayer.MainViewModel
 import com.psk.videoplayer.R
 import com.psk.videoplayer.feature.floating_player.InAppFloatingPlayer
@@ -64,6 +65,7 @@ sealed interface AppOverlayScreen {
     data class PlaylistDetail(val playlistId: String) : AppOverlayScreen
 }
 
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun PskAppShell(
     viewModel: MainViewModel,

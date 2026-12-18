@@ -68,12 +68,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.util.UnstableApi
 import com.psk.videoplayer.R
 import com.psk.videoplayer.core.common.Formatters
 import com.psk.videoplayer.core.common.OrientationController
 import com.psk.videoplayer.core.designsystem.PskErrorDialog
 import kotlinx.coroutines.delay
 
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun PlayerScreen(
     viewModel: PlayerViewModel,

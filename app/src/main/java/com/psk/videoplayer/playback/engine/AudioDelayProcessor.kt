@@ -3,6 +3,7 @@ package com.psk.videoplayer.playback.engine
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
+import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 
@@ -10,6 +11,7 @@ import kotlin.math.roundToInt
  * Real-time Media3 AudioProcessor providing sample-accurate positive audio delay
  * by inserting silence frames into the PCM stream when delayMs > 0.
  */
+@androidx.annotation.OptIn(UnstableApi::class)
 class AudioDelayProcessor : BaseAudioProcessor() {
     @Volatile
     private var targetDelayMs: Long = 0L

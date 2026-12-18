@@ -49,6 +49,7 @@ import com.psk.videoplayer.core.datastore.OrientationMode
 import com.psk.videoplayer.core.datastore.ThemeMode
 import com.psk.videoplayer.core.datastore.UnlockMethod
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -134,7 +135,7 @@ fun SettingsScreen(
                     onValueChange = { scope.launch { viewModel.preferencesRepository.setAutoHideControlsSec(it.toInt()) } },
                     valueRange = 2f..12f
                 )
-                Text("Default Playback Speed: ${String.format("%.2fx", prefs.defaultPlaybackSpeed)}")
+                Text("Default Playback Speed: ${String.format(Locale.US, "%.2fx", prefs.defaultPlaybackSpeed)}")
                 Slider(
                     value = prefs.defaultPlaybackSpeed,
                     onValueChange = { scope.launch { viewModel.preferencesRepository.setDefaultPlaybackSpeed(it) } },
@@ -227,7 +228,7 @@ fun SettingsScreen(
                         )
                     }
                 }
-                Text("Gesture Sensitivity: ${String.format("%.1fx", prefs.gestureSensitivity)}")
+                Text("Gesture Sensitivity: ${String.format(Locale.US, "%.1fx", prefs.gestureSensitivity)}")
                 Slider(
                     value = prefs.gestureSensitivity,
                     onValueChange = { scope.launch { viewModel.preferencesRepository.setGestureSensitivity(it) } },

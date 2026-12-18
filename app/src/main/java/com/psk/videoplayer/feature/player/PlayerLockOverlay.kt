@@ -3,6 +3,7 @@ package com.psk.videoplayer.feature.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -63,12 +65,10 @@ fun PlayerLockOverlay(
         modifier = modifier
             .fillMaxSize()
             .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val ev = awaitPointerEvent()
-                        if (ev.changes.any { it.pressed }) {
-                            showHint = true
-                        }
+                awaitEachGesture {
+                    val ev = awaitPointerEvent(pass = PointerEventPass.Initial)
+                    if (ev.changes.any { it.pressed }) {
+                        showHint = true
                     }
                 }
             }
@@ -76,7 +76,7 @@ fun PlayerLockOverlay(
         if (showHint) {
             val unlockModifier = when (unlockMethod) {
                 UnlockMethod.BUTTON -> Modifier
-                UnlockMethod.SWIPE -> Modifier.pointerInput(Unit) {
+                UnlockMethod.SWIPE -> Modifier.pointerInput(unlockMethod) {
                     detectHorizontalDragGestures(
                         onDragEnd = { dragAccum = 0f },
                         onHorizontalDrag = { _, dx ->

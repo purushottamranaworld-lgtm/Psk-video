@@ -470,7 +470,7 @@ fun VideosScreen(
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         groupedBySeason.toSortedMap().forEach { (season, eps) ->
                             if (season > 0) {
-                                item {
+                                item(key = "season_$season") {
                                     Text(
                                         "Season $season",
                                         style = MaterialTheme.typography.titleMedium,

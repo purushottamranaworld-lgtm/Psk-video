@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.coroutineContext
@@ -265,7 +266,7 @@ class MediaScanner @Inject constructor(
                 val duration = cursor.getLong(durCol)
                 val fileSize = cursor.getLong(sizeCol)
                 val mime = cursor.getString(mimeCol) ?: "video/*"
-                val container = displayName.substringAfterLast('.', "").uppercase().ifBlank { "VIDEO" }
+                val container = displayName.substringAfterLast('.', "").uppercase(Locale.US).ifBlank { "VIDEO" }
 
                 val shouldInspectMeta = forceMetadata || existing == null || existing.dateModified != dateMod
                 val extraMeta = if (shouldInspectMeta && (width == 0 || existing?.frameRate == 0f)) {
@@ -395,7 +396,7 @@ class MediaScanner @Inject constructor(
                         durationMs = meta?.durationMs ?: existing?.durationMs ?: 0L,
                         fileSizeBytes = size,
                         mimeType = vf.type ?: "video/*",
-                        container = vName.substringAfterLast('.', "").uppercase().ifBlank { "VIDEO" },
+                        container = vName.substringAfterLast('.', "").uppercase(Locale.US).ifBlank { "VIDEO" },
                         videoCodec = meta?.videoCodec ?: existing?.videoCodec,
                         width = meta?.width ?: existing?.width ?: 0,
                         height = meta?.height ?: existing?.height ?: 0,
@@ -484,7 +485,7 @@ class MediaScanner @Inject constructor(
     }
 
     private fun isVideoExtension(name: String): Boolean {
-        val ext = name.substringAfterLast('.', "").lowercase()
+        val ext = name.substringAfterLast('.', "").lowercase(Locale.US)
         return ext in setOf("mp4", "mkv", "webm", "mov", "avi", "3gp", "ts", "m2ts", "mpeg", "mpg", "flv", "m4v", "ogv")
     }
 }
