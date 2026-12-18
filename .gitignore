@@ -1,0 +1,26 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Android & Gradle
+*.apk
+*.aab
+*.ap_
+*.dex
+.gradle/
+local.properties
+app/build/
+.idea/
+*.iml
+captures/
+.cxx/
+*.jks
+*.keystore
+keystore.properties
+release-artifacts/
+ci-reports/

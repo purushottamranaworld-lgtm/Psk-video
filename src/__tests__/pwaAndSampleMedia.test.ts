@@ -1,0 +1,262 @@
+import fs from 'fs';
+import path from 'path';
+import {describe, expect, it} from 'vitest';
+import {CINEMA_ASSETS, createInitialLibrary, DEFAULT_SETTINGS} from '../core/sampleMedia';
+import {detectIsIOS, detectStandaloneMode} from '../hooks/usePWAInstall';
+
+describe('Suite 91: createInitialLibrary offline calibration reels & stream specs', () => {
+  it('seeds playable sample videos, playlists, collections, and bookmarks', () => {
+    const lib = createInitialLibrary();
+    expect(lib.videos.length).toBeGreaterThanOrEqual(3);
+    expect(lib.playlists.length).toBeGreaterThanOrEqual(1);
+    expect(lib.collections.length).toBeGreaterThanOrEqual(1);
+    expect(lib.bookmarks.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('includes complete stream technical specs (HDR primaries, bitDepth, bitrate, thumbnails)', () => {
+    const lib = createInitialLibrary();
+    expect(lib.videos[0].colorPrimaries).toBe('BT.2020');
+    expect(lib.videos[0].bitDepth).toBe(10);
+    expect(lib.videos[0].bitrateKbps).toBeGreaterThan(1000);
+    expect(lib.videos[0].thumbnailUrl).toBe(CINEMA_ASSETS.calibrationHero);
+  });
+});
+
+describe('Suite 92: createInitialLibrary multi-language & Unicode subtitles', () => {
+  it('ensures sample calibration video ships with English, Spanish, and Hindi cues', () => {
+    const lib = createInitialLibrary();
+    const first = lib.videos[0];
+    expect(first.subtitles.length).toBeGreaterThanOrEqual(3);
+    expect(first.subtitles.some((s) => s.language === 'Hindi')).toBe(true);
+    expect(first.subtitles[0].cues.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('Suite 93: createInitialLibrary intro/outro markers & series grouping', () => {
+  it('provides introStartMs, introEndMs, outroStartMs, and SxxExx assignment on calibration reels', () => {
+    const lib = createInitialLibrary();
+    expect(lib.videos[0].introEndMs).toBeGreaterThan(lib.videos[0].introStartMs ?? 0);
+    expect(lib.videos[0].outroStartMs).toBeGreaterThan(lib.videos[0].introEndMs ?? 0);
+    expect(lib.videos[0].seriesId).toBe('col_reference_reels');
+    expect(lib.videos[0].episodeNumber).toBe(1);
+  });
+});
+
+describe('Suite 94: DEFAULT_SETTINGS enforces 100% free & zero paid API keys policy', () => {
+  it('keeps optional keys empty and avoids any paid/ad dependency fields', () => {
+    expect(DEFAULT_SETTINGS.omdbApiKey).toBe('');
+    expect(DEFAULT_SETTINGS.openSubtitlesApiKey).toBe('');
+    expect(DEFAULT_SETTINGS.libreTranslateUrl).toBe('');
+    expect(DEFAULT_SETTINGS.libreTranslateApiKey).toBe('');
+  });
+
+  it('verifies package.json contains zero ad SDKs or paid subscription dependencies', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>;
+    };
+    const depNames = Object.keys(pkg.dependencies).join(' ').toLowerCase();
+    expect(depNames).not.toContain('admob');
+    expect(depNames).not.toContain('adsense');
+    expect(depNames).not.toContain('stripe');
+    expect(depNames).not.toContain('revenuecat');
+  });
+});
+
+describe('Suite 95: DEFAULT_SETTINGS home sections, gestures & subtitle defaults', () => {
+  it('configures 5 home sections, gesture controls, and serif/sans/mono subtitle defaults', () => {
+    expect(DEFAULT_SETTINGS.homeSectionOrder).toEqual([
+      'continueWatching',
+      'recentlyAdded',
+      'favorites',
+      'bookmarks',
+      'collections',
+    ]);
+    expect(DEFAULT_SETTINGS.seekStepSeconds).toBe(10);
+    expect(DEFAULT_SETTINGS.longPressSpeed).toBe(2.0);
+    expect(DEFAULT_SETTINGS.gestureBrightnessEnabled).toBe(true);
+    expect(DEFAULT_SETTINGS.brightnessSide).toBe('left');
+    expect(DEFAULT_SETTINGS.subtitleStyle.fontFamily).toBe('sans');
+  });
+});
+
+describe('Suite 96: detectIsIOS & detectStandaloneMode PWA install heuristics', () => {
+  it('detects iPhone, iPad, and iPod while returning false for Android/Desktop', () => {
+    expect(detectIsIOS('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)')).toBe(true);
+    expect(detectIsIOS('Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)')).toBe(true);
+    expect(detectIsIOS('Mozilla/5.0 (Linux; Android 14; Pixel 8)')).toBe(false);
+    expect(detectIsIOS('Mozilla/5.0 (X11; Linux x86_64) Chrome/125.0')).toBe(false);
+  });
+
+  it('returns false for detectStandaloneMode inside regular browser tab', () => {
+    expect(detectStandaloneMode()).toBe(false);
+  });
+});
+
+describe('Suite 97: PWA icon & cinema visual assets existence', () => {
+  it('verifies all 5 PWA icon assets exist in public/', () => {
+    const publicDir = path.resolve(process.cwd(), 'public');
+    expect(fs.existsSync(path.join(publicDir, 'icon.svg'))).toBe(true);
+    expect(fs.existsSync(path.join(publicDir, 'apple-touch-icon.png'))).toBe(true);
+    expect(fs.existsSync(path.join(publicDir, 'pwa-192x192.png'))).toBe(true);
+    expect(fs.existsSync(path.join(publicDir, 'pwa-512x512.png'))).toBe(true);
+    expect(fs.existsSync(path.join(publicDir, 'pwa-maskable-512x512.png'))).toBe(true);
+  });
+
+  it('verifies all 4 bespoke cinema poster JPEGs exist in src/assets/images/', () => {
+    for (const relPath of Object.values(CINEMA_ASSETS)) {
+      const full = path.resolve(process.cwd(), relPath.replace(/^\//, ''));
+      expect(fs.existsSync(full)).toBe(true);
+    }
+  });
+});
+
+describe('Suite 98: PWA PNG icons contain valid binary PNG signatures', () => {
+  it('confirms 8-byte PNG magic header on every generated PNG icon', () => {
+    const publicDir = path.resolve(process.cwd(), 'public');
+    for (const file of ['pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png', 'apple-touch-icon.png']) {
+      const buf = fs.readFileSync(path.join(publicDir, file));
+      expect(buf.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    }
+  });
+});
+
+describe('Suite 99: index.html & vite.config.ts PWA manifest compliance', () => {
+  it('declares apple-touch-icon PNG, mobile-web-app-capable, and theme-color in index.html', () => {
+    const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
+    expect(html).toContain('apple-touch-icon.png');
+    expect(html).toContain('apple-mobile-web-app-capable');
+    expect(html).toContain('theme-color');
+  });
+
+  it('configures VitePWA manifest with id, display standalone, and workbox offline caching', () => {
+    const viteCfg = fs.readFileSync(path.resolve(process.cwd(), 'vite.config.ts'), 'utf8');
+    expect(viteCfg).toContain('VitePWA');
+    expect(viteCfg).toContain("short_name: 'PSK Player'");
+    expect(viteCfg).toContain("display: 'standalone'");
+  });
+});
+
+describe('Suite 100: Native Android project structure & Gradle package com.psk.videoplayer', () => {
+  it('verifies Android Gradle config, AndroidManifest, ProGuard, and Kotlin entry points', () => {
+    const root = process.cwd();
+    const gradle = fs.readFileSync(path.join(root, 'app/build.gradle.kts'), 'utf8');
+    expect(gradle).toContain('com.psk.videoplayer');
+    expect(fs.existsSync(path.join(root, 'app/proguard-rules.pro'))).toBe(true);
+    expect(fs.existsSync(path.join(root, 'app/src/main/AndroidManifest.xml'))).toBe(true);
+    expect(fs.existsSync(path.join(root, 'app/src/main/java/com/psk/videoplayer/MainActivity.kt'))).toBe(true);
+  });
+});
+
+describe('Suite 101: Native Android Room Database & entity parity', () => {
+  it('verifies Room database and entity/DAO Kotlin files exist in app/src/main/.../core/database/', () => {
+    const dbFile = path.resolve(
+      process.cwd(),
+      'app/src/main/java/com/psk/videoplayer/core/database/PskDatabase.kt',
+    );
+    expect(fs.existsSync(dbFile)).toBe(true);
+    const dbSource = fs.readFileSync(dbFile, 'utf8');
+    expect(dbSource).toContain('@Database');
+    expect(dbSource).toContain('RoomDatabase');
+    const entityFile = path.resolve(
+      process.cwd(),
+      'app/src/main/java/com/psk/videoplayer/core/database/entity/Entities.kt',
+    );
+    expect(fs.existsSync(entityFile)).toBe(true);
+    expect(dbSource.match(/Entity::class/g)?.length).toBe(17);
+  });
+});
+
+describe('Suite 102: Native Android Media3 ExoPlayer & PlaybackService parity', () => {
+  it('verifies AndroidX Media3 playback service & controller files exist in app/src/main/.../playback/', () => {
+    const playbackDir = path.resolve(
+      process.cwd(),
+      'app/src/main/java/com/psk/videoplayer/playback',
+    );
+    expect(fs.existsSync(playbackDir)).toBe(true);
+    const files = fs.readdirSync(playbackDir);
+    expect(files.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('Suite 103: Native Android Kotlin unit tests & GitHub Actions APK/AAB CI', () => {
+  it('verifies >= 6 Kotlin unit test files exist in app/src/test/', () => {
+    const testDir = path.resolve(process.cwd(), 'app/src/test/java/com/psk/videoplayer');
+    expect(fs.readdirSync(testDir).length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('verifies .github/workflows/android-release.yml builds APK & AAB without paid secrets', () => {
+    const yml = fs.readFileSync(
+      path.resolve(process.cwd(), '.github/workflows/android-release.yml'),
+      'utf8',
+    );
+    expect(yml).toContain('assembleDebug');
+    expect(yml).toContain('bundleRelease');
+  });
+});
+
+describe('Suite 104: Complete Zero-Ad & Privacy compliance across AndroidManifest', () => {
+  it('ensures AndroidManifest does not declare Google Mobile Ads / AdMob dependencies', () => {
+    const manifest = fs.readFileSync(
+      path.resolve(process.cwd(), 'app/src/main/AndroidManifest.xml'),
+      'utf8',
+    );
+    expect(manifest.toLowerCase()).not.toContain('gms.ads');
+    expect(manifest.toLowerCase()).not.toContain('admob');
+  });
+});
+
+describe('Suite 136: Production asset & bundle budget verification scripts', () => {
+  it('exposes verify:assets and verify:budget in package.json pointing to Node scripts', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')) as {
+      name: string;
+      version: string;
+      scripts: Record<string, string>;
+    };
+    expect(pkg.name).toBe('psk-video-player');
+    expect(pkg.version).toBe('1.0.0');
+    expect(pkg.scripts['verify:assets']).toBe('node scripts/verify-assets.mjs');
+    expect(pkg.scripts['verify:budget']).toBe('node scripts/verify-budget.mjs');
+    expect(fs.existsSync(path.resolve(process.cwd(), 'scripts/verify-assets.mjs'))).toBe(true);
+    expect(fs.existsSync(path.resolve(process.cwd(), 'scripts/verify-budget.mjs'))).toBe(true);
+  });
+});
+
+describe('Suite 137: Adapted GitHub Actions Web PWA + Android Signed Release workflow', () => {
+  it('configures Node 22, Bun 1.4.5, Java 21, SDK 35, Gradle 8.10.2, ValidateKey.java, apksigner, jarsigner, and cleanup', () => {
+    const yml = fs.readFileSync(
+      path.resolve(process.cwd(), '.github/workflows/android-release.yml'),
+      'utf8',
+    );
+    expect(yml).toContain('PSK Video Player - Web PWA & Android Signed Release');
+    expect(yml).toContain("bun-version: '1.4.5'");
+    expect(yml).toContain("node-version: '22'");
+    expect(yml).toContain("java-version: '21'");
+    expect(yml).toContain('platforms;android-35');
+    expect(yml).toContain('bun install --frozen-lockfile');
+    expect(yml).toContain('npm run verify:assets');
+    expect(yml).toContain('npm run verify:budget');
+    expect(yml).toContain('ValidateKey.java');
+    expect(yml).toContain('./gradlew testDebugUnitTest --no-daemon');
+    expect(yml).toContain('./gradlew lintDebug --no-daemon');
+    expect(yml).toContain('./gradlew assembleDebug --no-daemon');
+    expect(yml).toContain('./gradlew clean assembleRelease bundleRelease --no-daemon');
+    expect(yml).toContain('apksigner');
+    expect(yml).toContain('jarsigner -verify');
+    expect(yml).toContain('GITHUB_STEP_SUMMARY');
+    expect(yml).toContain('rm -f release-keystore.jks');
+    expect(yml).not.toContain('capacitor.config');
+    expect(yml).not.toContain('android/gradlew');
+  });
+});
+
+describe('Suite 138: FullScreenPlayer code-splits hls.js for lean PWA startup', () => {
+  it('uses dynamic import(hls.js) rather than static top-level hls.js import', () => {
+    const src = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/FullScreenPlayer.tsx'),
+      'utf8',
+    );
+    expect(src).not.toMatch(/^import\s+Hls\s+from\s+['"]hls\.js['"]/m);
+    expect(src).toContain("import('hls.js')");
+  });
+});
+

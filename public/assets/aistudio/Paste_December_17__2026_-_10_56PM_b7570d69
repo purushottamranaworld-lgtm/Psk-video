@@ -1,0 +1,3538 @@
+# PSK VIDEO PLAYER
+# COMPLETE MASTER DEVELOPMENT PROMPT
+## Version 2.0 — Native Android Edition | Google AI Studio + GitHub + GitHub Actions
+
+**Project:** PSK Video Player  
+**Brand:** PSK  
+**Package:** `com.psk.videoplayer`  
+**Platform:** Android phones and tablets  
+**Primary language:** Kotlin  
+**UI framework:** Jetpack Compose  
+**Playback engine:** AndroidX Media3 / ExoPlayer  
+**Database:** Room  
+**Dependency injection:** Hilt  
+**Build system:** Gradle Kotlin DSL  
+**Source development:** Google AI Studio  
+**Source control:** GitHub  
+**Native CI/CD:** GitHub Actions  
+**Deliverables:** Debug APK, signed Release APK and Release AAB  
+**Business model:** 100% free, no advertisements, no subscriptions, no mandatory accounts and no paid APIs.
+
+---
+
+# SECTION 0 — CRITICAL DEVELOPMENT ENVIRONMENT AND EXECUTION RULES
+
+## 0.1 Understand the actual development workflow
+
+You are working inside Google AI Studio.
+
+The user already has the PSK Video Player project and its ZIP/source files available in the Google AI Studio workspace.
+
+This is an existing project-development environment. Do not treat it as a blank workspace.
+
+The development workflow is:
+
+**Google AI Studio → GitHub → GitHub Actions → APK/AAB**
+
+Each environment has a different responsibility.
+
+### A. Google AI Studio — source-code development
+
+Use Google AI Studio to:
+
+- Inspect the existing project.
+- Read source files.
+- Modify Kotlin code.
+- Create missing source files.
+- Update Android resources.
+- Modify Gradle configuration.
+- Implement Jetpack Compose interfaces.
+- Implement Media3 integration.
+- Implement native Android services.
+- Write tests.
+- Create documentation.
+- Update GitHub Actions YAML.
+- Review source-code consistency.
+- Push changes to GitHub through the available integration.
+
+The existing project files are already available.
+
+**Never ask the user to upload the same ZIP again.**
+
+Do not request a re-upload merely because a new conversation or development phase has started.
+
+Do not assume that files need to be uploaded again before inspecting them.
+
+### B. GitHub — permanent source-code repository
+
+GitHub maintains the source code and its history.
+
+Use the connected existing repository.
+
+Before modifying it:
+
+1. Inspect the repository name.
+2. Inspect the current branch.
+3. Inspect existing commits.
+4. Inspect existing project files.
+5. Inspect pending modifications.
+6. Identify the correct Android project root.
+7. Check existing workflow files.
+8. Preserve existing configuration.
+
+Push completed changes to GitHub whenever the necessary integration and permissions are available.
+
+Use meaningful commits.
+
+Do not overwrite unrelated work.
+
+Do not create a duplicate repository unnecessarily.
+
+Never expose credentials, private keys or passwords.
+
+Do not claim a push succeeded without confirmation.
+
+If GitHub access is unavailable, finish the modifications in the current workspace and clearly report the synchronization limitation.
+
+### C. GitHub Actions — native Android compilation
+
+GitHub Actions is the authoritative environment for native Android builds.
+
+It must install and configure:
+
+- JDK.
+- Java compiler.
+- Android SDK.
+- Android SDK platform.
+- Android build tools.
+- Gradle wrapper.
+- Kotlin compiler through Gradle.
+- Required Android dependencies.
+- Native build tools if additional native libraries are used.
+
+It must execute:
+
+- Gradle validation.
+- Kotlin compilation.
+- Android compilation.
+- Unit tests.
+- Lint.
+- Applicable instrumentation tests.
+- APK packaging.
+- AAB packaging.
+- Release signing.
+- Signature verification.
+- Artifact upload.
+
+Do not expect the AI Studio web-preview runtime to contain a complete Android build toolchain.
+
+## 0.2 Important environment limitation
+
+The AI Studio environment may report:
+
+- `java` unavailable.
+- `javac` unavailable.
+- `gradle` unavailable.
+- `kotlinc` unavailable.
+- Android SDK unavailable.
+- `adb` unavailable.
+- Android emulators unavailable.
+- No `/usr/lib/jvm` directory.
+
+This is an environment limitation, not an application architecture limitation.
+
+It does not prevent you from creating or modifying the actual Android source code.
+
+It does not justify replacing the native application with a web application.
+
+It does not justify removing Media3, Kotlin or Jetpack Compose.
+
+## 0.3 Strictly prohibited workarounds
+
+Never:
+
+1. Replace native Android playback with HTML `<video>`.
+2. Use WebView as the primary video player.
+3. Replace Kotlin with a web-only React application.
+4. Replace Media3 with JavaScript playback.
+5. Simulate a native decoder.
+6. Simulate HDR.
+7. Simulate Android Picture-in-Picture.
+8. Simulate storage access.
+9. Create fake playback progress.
+10. Create fake subtitle synchronization.
+11. Display fictional decoder information.
+12. Claim Android functionality works because a browser preview works.
+13. Remove native functionality merely because it cannot be executed in the AI Studio preview.
+14. Mark uncompiled Kotlin code as build-verified.
+
+A web preview may help inspect supported UI components, but it is not the product and is not proof of native Android functionality.
+
+## 0.4 Verification levels
+
+Every requirement must use one of these explicit statuses:
+
+| Status | Meaning |
+|---|---|
+| NOT STARTED | No implementation exists |
+| IN PROGRESS | Work is underway |
+| IMPLEMENTED | Source implementation exists |
+| CI VERIFIED | Relevant GitHub CI checks passed |
+| DEVICE VERIFIED | Tested on an actual Android device or emulator |
+| BLOCKED | An external dependency prevents completion |
+| NOT SUPPORTED | The tested hardware/software cannot support the feature |
+
+A source file existing does not mean the feature is compiled.
+
+A successful compilation does not mean the feature works on every Android device.
+
+A successful emulator test does not establish HDR functionality on every physical display.
+
+Never falsely claim verification.
+
+## 0.5 Execution responsibilities
+
+Google AI Studio must:
+
+- Inspect.
+- Implement.
+- Modify.
+- Review.
+- Test what its environment supports.
+- Commit and push where authorized.
+
+GitHub Actions must:
+
+- Install the Android toolchain.
+- Compile the application.
+- Run automated tests.
+- Run lint.
+- Build APK/AAB.
+- Sign release artifacts.
+- Verify signatures.
+- Publish artifacts.
+
+Real Android devices must verify device-dependent features.
+
+## 0.6 Never stop at planning
+
+The user has already supplied the product decisions.
+
+Do not return questions asking what, why, when, where or how the application should work.
+
+Do not return only:
+
+- A feature list.
+- Architecture diagrams.
+- A roadmap.
+- A Figma-style mockup.
+- A static Compose interface.
+- A clickable prototype.
+- A demo player.
+- An incomplete code sample.
+
+Implement the actual project.
+
+## 0.7 Complete-project preservation
+
+Preserve existing functional code wherever possible.
+
+Do not unnecessarily recreate the project.
+
+Do not change the package name.
+
+Do not destroy existing data.
+
+Do not discard working features when introducing new modules.
+
+Do not replace stable libraries without a technical reason.
+
+If a migration is necessary, provide a compatible migration path.
+
+## 0.8 Implementation completeness
+
+For every feature connect:
+
+1. User interface.
+2. UI state.
+3. ViewModel.
+4. Domain logic.
+5. Repository.
+6. Data layer.
+7. Android API or playback engine.
+8. Persistent preferences where required.
+9. Error handling.
+10. Tests.
+
+A visible control without a real implementation is an incomplete feature.
+
+## 0.9 Final execution principle
+
+**Google AI Studio modifies the source. GitHub stores the source. GitHub Actions builds and verifies the native Android application.**
+
+This rule governs all remaining sections.
+
+---
+
+# SECTION 1 — PROJECT IDENTITY AND PRODUCT VISION
+
+Build a completely free, professional Android application named **PSK Video Player**.
+
+The application must provide a comprehensive video playback and local media management ecosystem.
+
+Primary objective:
+
+Combine the best practical capabilities of:
+
+1. MX Player.
+2. PLAYit.
+3. VLC Media Player.
+4. YouTube's playback experience.
+5. mpv.
+6. Just Player.
+7. Nova Video Player.
+8. Infuse.
+9. KMPlayer.
+10. XPlayer.
+
+Use these products as functional and interaction references.
+
+Create original PSK branding, layouts, artwork and implementation.
+
+Do not copy proprietary source code, trademarks, logos, protected artwork or unauthorized paid functionality.
+
+### Product principles
+
+- Free playback.
+- Offline-first architecture.
+- Privacy.
+- Excellent compatibility.
+- Reliable video rendering.
+- Accurate gestures.
+- Professional subtitle handling.
+- Multi-audio support.
+- HDR-aware playback.
+- Efficient storage management.
+- Advanced playback customization.
+- Adaptive phone/tablet UI.
+- Stable background playback.
+- Transparent error handling.
+
+### Core product priorities
+
+1. Playback reliability.
+2. Codec compatibility.
+3. Video quality.
+4. Responsive controls.
+5. Gesture experience.
+6. Subtitle Studio.
+7. Audio Track Studio.
+8. HDR and rendering.
+9. Media library.
+10. PiP and floating playback.
+11. Network streaming.
+12. Performance.
+13. Privacy.
+14. Accessibility.
+
+The product must work without an internet connection for local media playback.
+
+---
+
+# SECTION 2 — PRODUCT DECISIONS: WHAT, WHY, WHEN, WHERE AND HOW
+
+These decisions are already made.
+
+Do not ask the user to redefine them.
+
+| Question | Defined decision |
+|---|---|
+| What | Advanced native Android video player |
+| Why | Combine leading playback and media management features in one free application |
+| When | Playback controls appear during playback; contextual options appear when compatible media or devices are detected |
+| Where | Home, Videos, Folders, Online & Network, Settings and full-screen Player |
+| How | Kotlin, Compose, Media3, Room, DataStore, MediaStore, SAF and native Android APIs |
+
+### Supported content categories
+
+- Local videos.
+- User-selected directories.
+- Internal storage.
+- Accessible external storage.
+- USB media where supported.
+- Compatible network streams.
+- Authorized online media.
+- Embedded subtitles.
+- External subtitles.
+- Compatible audio tracks.
+
+### Core functionality must not depend on:
+
+- An account.
+- A cloud backend.
+- A paid subscription.
+- A proprietary server.
+- A mandatory online service.
+
+---
+
+# SECTION 3 — COMPETITOR RESEARCH AND FEATURE ADOPTION
+
+Study the functional strengths of leading players.
+
+Do not copy their protected assets or implementation.
+
+## 3.1 MX Player inspiration
+
+Implement:
+
+- Horizontal seek gestures.
+- Vertical brightness gestures.
+- Vertical volume gestures.
+- Double-tap seeking.
+- Subtitle synchronization.
+- Subtitle styling.
+- Multi-audio selection.
+- Decoder options where supported.
+- Playback speed.
+- Screen lock.
+- Zoom.
+- Aspect ratio.
+- Background audio.
+- Playback resume.
+- File information.
+
+## 3.2 PLAYit inspiration
+
+Implement:
+
+- Automatic video discovery.
+- Folder browsing.
+- Floating playback.
+- Background audio.
+- History.
+- Private media organization.
+- Video information.
+- Quick actions.
+- Recently played.
+- Playback continuity.
+
+## 3.3 YouTube playback inspiration
+
+Implement:
+
+- Distraction-free full-screen experience.
+- Fine seeking.
+- Double-tap forward/backward.
+- Captions selection.
+- Playback speed.
+- Quality information.
+- Immersive controls.
+- Ambient presentation where feasible.
+- PiP.
+- Responsive overlays.
+- Customizable controls.
+
+Do not scrape YouTube or bypass its restrictions.
+
+Do not impersonate its services.
+
+Do not claim access to YouTube Premium functionality.
+
+## 3.4 VLC inspiration
+
+Implement:
+
+- Broad format support.
+- Local playback.
+- Compatible network playback.
+- Embedded and external subtitles.
+- Audio tracks.
+- Decoder information.
+- Playlist support.
+- Playback resume.
+- Stream inspection.
+- Error recovery.
+
+## 3.5 mpv inspiration
+
+Evaluate:
+
+- Advanced playback configuration.
+- Accurate seeking.
+- Subtitle rendering customization.
+- A/V synchronization.
+- Track selection.
+- Frame stepping.
+- Playback speed.
+- Video output settings.
+- Statistics.
+
+Optional mpv integration must pass architecture, compatibility, licence and performance review.
+
+## 3.6 Just Player inspiration
+
+Use Media3-oriented playback architecture where appropriate.
+
+Provide a clean player with minimal unnecessary controls.
+
+## 3.7 Infuse and Nova inspiration
+
+Implement:
+
+- Attractive video library.
+- Artwork.
+- Collections.
+- Continue watching.
+- Recently watched.
+- Video details.
+- Series organization.
+- Optional metadata.
+
+Never fabricate metadata or posters.
+
+---
+
+# SECTION 4 — NATIVE ANDROID TECHNOLOGY STACK
+
+Use the following architecture.
+
+| Responsibility | Required technology |
+|---|---|
+| Language | Kotlin |
+| UI | Jetpack Compose |
+| Design | Material 3 + PSK design system |
+| Playback | AndroidX Media3 ExoPlayer |
+| Playback session | MediaSession |
+| Background playback | MediaSessionService |
+| Rendering | Media3 video surfaces |
+| Discovery | MediaStore |
+| Folder access | Storage Access Framework |
+| Database | Room |
+| Preferences | DataStore |
+| DI | Hilt |
+| Images | Coil |
+| Navigation | Navigation Compose |
+| Background work | WorkManager where appropriate |
+| Subtitle engine | Media3 + compatible libraries |
+| Networking | Supported Media3 sources and maintained libraries |
+| Testing | JUnit, Android instrumentation and Compose UI tests |
+| Build | Gradle Kotlin DSL |
+| CI | GitHub Actions |
+
+## 4.1 Architecture
+
+Use MVVM, repositories, dependency injection and unidirectional data flow.
+
+Recommended project structure:
+
+```text
+app/
+core/
+  common/
+  database/
+  datastore/
+  designsystem/
+  navigation/
+  media/
+  storage/
+  permissions/
+  networking/
+  artwork/
+  subtitles/
+  decoder/
+  testing/
+
+feature/
+  home/
+  videos/
+  folders/
+  video_details/
+  player/
+  subtitles/
+  audio_tracks/
+  video_tracks/
+  playback_speed/
+  display/
+  hdr/
+  bookmarks/
+  history/
+  playlists/
+  search/
+  online/
+  network_stream/
+  casting/
+  floating_player/
+  private_folder/
+  settings/
+
+playback/
+  engine/
+  controller/
+  session/
+  service/
+  decoder_manager/
+  track_selector/
+  subtitle_manager/
+  video_renderer/
+
+data/
+  repository/
+  scanner/
+  metadata/
+  backup/
+  network/
+```
+
+Adapt the structure to the existing project rather than creating unnecessary duplication.
+
+## 4.2 Playback abstraction
+
+Create a common playback interface.
+
+The player UI must not directly depend on a particular decoder implementation.
+
+The interface should support:
+
+- Initialize.
+- Prepare.
+- Play.
+- Pause.
+- Seek.
+- Set speed.
+- Select audio.
+- Select subtitles.
+- Set display mode.
+- Read playback state.
+- Read metadata.
+- Read decoder information.
+- Handle errors.
+- Release resources.
+
+Media3 is the default engine.
+
+Evaluate optional VLC or mpv backends only where they provide a measurable compatibility benefit.
+
+---
+
+# SECTION 5 — EXISTING PROJECT INSPECTION AND CODEBASE AUDIT
+
+Before development, inspect the existing project thoroughly.
+
+Do not ask for another ZIP upload.
+
+Inspect:
+
+- Repository structure.
+- Gradle settings.
+- Gradle wrapper.
+- App module.
+- Manifest.
+- Kotlin source.
+- Compose components.
+- Navigation.
+- Media3 dependencies.
+- Playback controller.
+- Services.
+- Database.
+- DataStore.
+- Permissions.
+- Resources.
+- Icons.
+- Splash screen.
+- Tests.
+- GitHub Actions.
+- Signing configuration.
+- Documentation.
+
+Produce an internal audit identifying:
+
+1. Working functionality.
+2. Partially implemented functionality.
+3. Missing functionality.
+4. Broken functionality.
+5. Duplicate implementations.
+6. Architecture problems.
+7. Performance issues.
+8. Security issues.
+9. Dependency problems.
+10. Required migrations.
+
+Create:
+
+`docs/PROJECT_AUDIT.md`
+
+For every proposed change, identify its affected files and dependencies.
+
+Do not perform unnecessary rewrites.
+
+Preserve existing functionality and user data.
+
+---
+
+# SECTION 6 — APPLICATION NAVIGATION
+
+Create five primary destinations.
+
+```text
+PSK VIDEO PLAYER
+│
+├── HOME
+│   ├── Continue Watching
+│   ├── Recently Played
+│   ├── Recently Added
+│   ├── Favourite Videos
+│   ├── Large Videos
+│   └── Quick Access
+│
+├── VIDEOS
+│   ├── All Videos
+│   ├── Movies
+│   ├── Series
+│   ├── Short Videos
+│   ├── Recently Added
+│   ├── Recently Played
+│   ├── Downloads
+│   └── Favourites
+│
+├── FOLDERS
+│   ├── Internal Storage
+│   ├── Selected Folders
+│   ├── Nested Folders
+│   ├── USB Storage
+│   └── External Storage
+│
+├── ONLINE & NETWORK
+│   ├── Network Streams
+│   ├── Open URL
+│   ├── Network Shares
+│   ├── Online Subtitles
+│   ├── Cast Devices
+│   └── Supported Online Sources
+│
+└── SETTINGS
+    ├── Player
+    ├── Playback
+    ├── Video
+    ├── Audio
+    ├── Subtitles
+    ├── Decoder
+    ├── Gestures
+    ├── HDR
+    ├── Display
+    ├── Network
+    ├── Storage
+    ├── Privacy
+    └── About
+```
+
+Implement correct navigation state restoration.
+
+Use a persistent mini-player when playback continues outside the full-screen player.
+
+The fifth destination must not become an uncontrolled web browser.
+
+---
+
+# SECTION 7 — FIRST-LAUNCH ONBOARDING
+
+Create a one-time onboarding experience.
+
+### Screen 1 — Welcome
+
+Title: Welcome to PSK Video Player.
+
+Subtitle: Every frame. Every moment. Your control.
+
+Display:
+
+- PSK logo.
+- Original branded artwork.
+- Get Started.
+- Privacy information.
+
+### Screen 2 — Video access
+
+Explain why access is needed.
+
+Request only appropriate media permissions.
+
+Handle Android partial media access correctly.
+
+### Screen 3 — Folder selection
+
+Offer SAF folder selection.
+
+Allow multiple selected directories where supported.
+
+Persist directory permissions.
+
+### Screen 4 — Initial scan
+
+Display:
+
+- Scanned files.
+- Video count.
+- Folder count.
+- Scan progress.
+- Cancel.
+
+### Screen 5 — Ready
+
+Display:
+
+- Total videos.
+- Total duration when calculable.
+- Accessible storage information.
+- Start Watching.
+
+Persist completion in DataStore.
+
+Never repeat onboarding on every application launch.
+
+If permissions are denied, provide a useful limited mode and a clear recovery path.
+
+---
+
+# SECTION 8 — HOME DASHBOARD
+
+Create a premium media dashboard.
+
+## Header
+
+- PSK logo.
+- Global search.
+- Settings.
+- Cast shortcut when available.
+- Optional scan indicator.
+
+## Home content order
+
+1. Continue Watching.
+2. Recently Played.
+3. Recently Added.
+4. Favourite Videos.
+5. Quick Access Folders.
+6. Large Videos.
+7. Recently Completed.
+8. Collections.
+9. Downloads.
+10. Recently Opened Network Streams.
+
+## Video cards
+
+Display:
+
+- Thumbnail.
+- Title.
+- Duration.
+- Resolution where known.
+- Watched progress.
+- Favourite status.
+
+Interactions:
+
+- Tap: play.
+- Long press: selection mode.
+- Overflow: file actions.
+- Horizontal swipe: browse.
+- Pull-to-refresh: refresh data.
+- Drag-and-drop: customize sections where appropriate.
+
+Do not display fake thumbnails, fake progress or fake media entries.
+
+## Continue Watching
+
+Save:
+
+- Media identifier.
+- Playback position.
+- Duration.
+- Last played date.
+- Completion state.
+
+Provide Resume and Start Over where appropriate.
+
+Use configurable completion criteria.
+
+---
+
+# SECTION 9 — VIDEO LIBRARY
+
+Create a comprehensive media library.
+
+## 9.1 All Videos
+
+Support:
+
+- Grid.
+- List.
+- Compact list.
+- Sort.
+- Filter.
+- Search.
+- Multi-selection.
+
+Show thumbnail, name, duration, resolution, file size where accessible and watched status.
+
+## 9.2 Movies
+
+Support:
+
+- Poster.
+- Title.
+- Year when known.
+- Runtime.
+- File details.
+- Resume.
+- Watched state.
+- Favourites.
+
+Do not assume every file is a movie.
+
+## 9.3 Series
+
+Support:
+
+- Series.
+- Seasons.
+- Episodes.
+- Episode ordering.
+- Watched status.
+- Next episode.
+
+Allow manual organization without online metadata.
+
+## 9.4 Short videos
+
+Provide optional duration-based filtering.
+
+The threshold must be configurable.
+
+## 9.5 Downloads
+
+Show files in accessible download locations.
+
+Do not assume the app owns every downloaded file.
+
+## 9.6 Sorting
+
+- Name.
+- Date added.
+- Date modified.
+- Duration.
+- File size.
+- Resolution.
+- Last played.
+- Watched progress.
+- Frame rate when known.
+
+Support ascending and descending order.
+
+## 9.7 Filtering
+
+- Resolution.
+- Duration.
+- Format.
+- Folder.
+- Watched/unwatched.
+- Favourite.
+- Recently added.
+- File size.
+- Frame rate.
+
+## 9.8 Multi-selection
+
+Long press enters selection mode.
+
+Provide:
+
+- Play.
+- Add to playlist.
+- Favourite.
+- Share.
+- Rename.
+- Delete.
+- Move where permitted.
+- View information.
+- Mark watched.
+- Mark unwatched.
+
+Always distinguish removing an item from the library from deleting the original file.
+
+---
+
+# SECTION 10 — FOLDER BROWSER AND STORAGE MANAGEMENT
+
+Create a genuine Android folder browser.
+
+Support:
+
+- Internal storage.
+- Selected folders.
+- Nested directories.
+- External storage where accessible.
+- USB storage where supported.
+- SAF tree access.
+- MediaStore collections.
+
+Features:
+
+- Folder thumbnails.
+- Video count.
+- Size where accessible.
+- Play all.
+- Sort.
+- Favourite folder.
+- Exclude folder.
+- Search within folder.
+- Folder navigation history.
+
+Respect SAF permissions and persist URI grants.
+
+Do not use unrestricted filesystem access as a shortcut.
+
+Provide clear messages when a selected folder becomes unavailable.
+
+---
+
+# SECTION 11 — FULL-SCREEN PLAYER
+
+The full-screen player is the central product experience.
+
+Create an immersive landscape-first interface.
+
+## 11.1 Player layout
+
+### Top toolbar
+
+- Back/minimize.
+- Video title.
+- Cast when available.
+- Audio/subtitle selector.
+- More options.
+
+### Centre
+
+- Native Media3 video surface.
+- Tap-to-toggle controls.
+- Double-tap zones.
+- Gesture interaction.
+- Optional visual feedback.
+
+### Bottom controls
+
+- Current time.
+- Progress bar.
+- Total duration.
+- Previous.
+- Play/pause.
+- Next.
+- Playback speed.
+- Subtitle.
+- Audio.
+- Lock.
+- More controls.
+
+## 11.2 Overlay behaviour
+
+- Auto-hide after configurable inactivity.
+- Show on tap.
+- Stay visible while interacting.
+- Do not hide during an active menu interaction.
+- Show buffering indicators.
+- Preserve accurate playback state.
+- Provide clear error overlays.
+
+## 11.3 Control customization
+
+Allow users to choose which controls are visible.
+
+Support compact and expanded layouts.
+
+On tablets, intelligently reposition controls.
+
+Never obstruct subtitles unnecessarily.
+
+---
+
+# SECTION 12 — ADVANCED GESTURE ENGINE
+
+Build a dedicated gesture system.
+
+Avoid conflicts between seeking, brightness, volume, tapping and ordinary scrolling.
+
+## 12.1 Brightness
+
+Default: vertical swipe on the left side.
+
+- Swipe up: increase.
+- Swipe down: decrease.
+- Display visual indicator.
+- Show percentage or relative level.
+- Smoothly update.
+
+Allow:
+
+- Enable/disable.
+- Sensitivity.
+- Side selection.
+- Reset.
+
+Clearly distinguish window brightness from system-wide brightness.
+
+## 12.2 Volume
+
+Default: vertical swipe on the right side.
+
+- Swipe up: increase.
+- Swipe down: decrease.
+- Show volume indicator.
+- Use Android audio APIs.
+- Respect system volume limits.
+
+## 12.3 Horizontal seeking
+
+- Swipe right: forward.
+- Swipe left: backward.
+- Display seek amount.
+- Execute actual seeking.
+- Avoid conflicts with ordinary touch input.
+
+Intervals:
+
+- 5 seconds.
+- 10 seconds.
+- 15 seconds.
+- 30 seconds.
+- 60 seconds.
+- Custom.
+
+## 12.4 Double-tap
+
+Default:
+
+- Left: rewind.
+- Right: forward.
+- Centre: play/pause.
+
+Show seek animation and feedback.
+
+## 12.5 Other gestures
+
+- Single tap: controls.
+- Long press: temporary speed boost.
+- Swipe down: minimize when enabled.
+- Two-finger tap: configurable lock action.
+
+Provide sensitivity settings.
+
+---
+
+# SECTION 13 — PLAYBACK SPEED STUDIO
+
+Support:
+
+- 0.25x.
+- 0.5x.
+- 0.75x.
+- 1.0x.
+- 1.25x.
+- 1.5x.
+- 1.75x.
+- 2.0x.
+- 2.5x.
+- 3.0x.
+- 4.0x.
+- Custom.
+
+Features:
+
+- Temporary speed boost.
+- Long-press speed.
+- Per-video preference.
+- Remember last speed.
+- Pitch preservation where supported.
+- Reset to 1x.
+
+Speed must modify actual playback.
+
+Test audio, video and subtitle synchronization at different speeds.
+
+---
+
+# SECTION 14 — PSK SCREEN LOCK
+
+Implement a genuine player touch-lock system.
+
+Activation:
+
+- Player lock icon.
+- Optional automatic lock.
+- Optional gesture.
+
+Locked behaviour:
+
+- Ignore accidental touches.
+- Prevent accidental seeking.
+- Prevent accidental pause.
+- Hide or disable ordinary controls.
+- Display subtle lock indicator.
+- Optionally prevent brightness and volume gestures.
+
+Unlock options:
+
+- Dedicated unlock button.
+- Swipe-to-unlock.
+- Long-press-to-unlock.
+
+Additional options:
+
+- Prevent rotation.
+- Keep screen awake.
+- Child-friendly controls.
+
+Never block Android navigation, emergency functionality or operating-system security controls.
+
+Do not confuse player touch lock with application security or a secure private folder.
+
+---
+
+# SECTION 15 — ROTATION AND ORIENTATION ENGINE
+
+Support:
+
+1. Auto rotate.
+2. Portrait.
+3. Landscape.
+4. Reverse portrait where supported.
+5. Reverse landscape where supported.
+6. Sensor landscape.
+7. Sensor portrait.
+8. Locked orientation.
+9. Follow device orientation.
+
+When configured, entering full-screen may switch to landscape.
+
+Preserve playback position during orientation changes.
+
+Avoid unnecessary activity recreation.
+
+On exit, restore the appropriate previous orientation.
+
+Controls:
+
+- Rotation lock.
+- Rotate left.
+- Rotate right.
+- Reset.
+- Auto-rotate on full-screen.
+- Disable automatic rotation.
+
+Respect Android lifecycle and system rotation behaviour.
+
+---
+
+# SECTION 16 — ASPECT RATIO, ZOOM AND DISPLAY MODES
+
+Implement:
+
+- Fit.
+- Fill.
+- Stretch.
+- Original.
+- 16:9.
+- 4:3.
+- 18:9.
+- 21:9.
+- Crop.
+- Zoom.
+- Custom.
+
+Zoom:
+
+- Pinch.
+- Restore.
+- Pan while zoomed.
+- Double-tap zoom.
+- Reset.
+
+Fit mode must preserve original proportions.
+
+Never stretch a video unintentionally.
+
+Allow global and per-video preferences.
+
+Test different aspect ratios, including portrait video.
+
+---
+
+# SECTION 17 — HDR AND VIDEO QUALITY STUDIO
+
+This is a major mandatory feature.
+
+Create a dedicated HDR and Video Quality interface.
+
+## 17.1 HDR detection
+
+Evaluate:
+
+- HDR10.
+- HDR10+.
+- HLG.
+- Dolby Vision profiles where supported and legally permissible.
+
+Inspect:
+
+- Video transfer characteristics.
+- Codec.
+- Profile.
+- Bit depth.
+- Display capability.
+- Decoder capability.
+- Output surface.
+
+Determine whether HDR output is genuinely active.
+
+Display an HDR badge only when the playback pipeline confirms the relevant HDR path.
+
+Do not infer HDR from a filename.
+
+## 17.2 HDR output modes
+
+Provide contextual options:
+
+- Automatic.
+- Compatible HDR output.
+- SDR output.
+- Tone mapping where supported.
+- HDR information.
+
+Do not expose unavailable modes.
+
+## 17.3 Tone mapping
+
+When HDR output is unsupported, offer a compatible tone-mapping path if available.
+
+Preserve highlight detail as far as possible.
+
+Avoid:
+
+- Washed-out images.
+- Crushed blacks.
+- Incorrect saturation.
+- False colour representation.
+
+Do not promise perfect conversion on every device.
+
+## 17.4 Video information
+
+Display only available information:
+
+- Resolution.
+- Frame rate.
+- Codec.
+- Profile.
+- Bit depth.
+- Colour primaries.
+- Transfer characteristics.
+- Chroma subsampling.
+- Bitrate.
+- HDR metadata.
+- Decoder.
+- Output format.
+
+Clearly identify unavailable metadata.
+
+## 17.5 Frame rates
+
+Support compatible media at:
+
+- 24 fps.
+- 25 fps.
+- 30 fps.
+- 50 fps.
+- 60 fps.
+- 90 fps.
+- 120 fps.
+- Higher rates when supported.
+
+Implement frame-rate matching where Android display APIs and hardware allow it.
+
+Never invent frame interpolation or claim that a 30 fps source became native 120 fps.
+
+## 17.6 Resolution
+
+Test:
+
+- 480p.
+- 720p.
+- 1080p.
+- 1440p.
+- 2160p/4K.
+- Higher resolutions where supported.
+
+Do not promise 4K decoding on incapable devices.
+
+## 17.7 Rendering
+
+Evaluate:
+
+- SurfaceView.
+- TextureView.
+- Media3 surface integration.
+- HDR compatibility.
+- Frame timing.
+- Surface lifecycle.
+- Decoder stability.
+
+Choose the rendering approach based on measurable compatibility and performance.
+
+---
+
+# SECTION 18 — SUBTITLE STUDIO
+
+Subtitle functionality must be among the strongest features.
+
+Build a dedicated Subtitle Studio accessible from playback and settings.
+
+## 18.1 Supported formats
+
+Implement and test:
+
+- SRT.
+- ASS.
+- SSA.
+- VTT.
+- TTML.
+- Embedded Media3-compatible subtitles.
+- Other compatible formats through maintained libraries.
+
+## 18.2 Automatic detection
+
+When a video opens:
+
+1. Inspect embedded tracks.
+2. Search accessible folders for matching external subtitles.
+3. Match filename and media identity.
+4. Identify language where available.
+5. Present available tracks.
+6. Allow manual selection.
+
+Examples:
+
+```text
+Movie.mp4
+Movie.srt
+Movie.en.srt
+Movie.hi.srt
+Movie.ass
+```
+
+Do not assume every similar filename belongs to the same video.
+
+## 18.3 Manual subtitle loading
+
+Allow:
+
+- SAF file selection.
+- Subtitle import.
+- Track selection.
+- Disable subtitle.
+- Remove user-added subtitle reference.
+- View subtitle information.
+
+Do not delete original subtitle files without explicit authorization.
+
+## 18.4 Online subtitle search
+
+Provide:
+
+- Search Online Subtitles.
+- Automatic title suggestion.
+- Manual title entry.
+- Language selection.
+- Release information.
+- Result matching.
+- Preview.
+- Download.
+- Apply.
+
+Support languages including:
+
+- English.
+- Hindi.
+- Spanish.
+- French.
+- German.
+- Japanese.
+- Korean.
+- Chinese.
+- Arabic.
+- Portuguese.
+- Russian.
+- Bengali.
+- Tamil.
+- Telugu.
+- Marathi.
+- Other provider-supported languages.
+
+Evaluate authorized providers such as OpenSubtitles using their current APIs and terms.
+
+Requirements:
+
+- No prohibited scraping.
+- No authentication bypass.
+- No hardcoded API keys.
+- Respect rate limits.
+- Optional account integration.
+- Optional provider configuration.
+- Offline fallback.
+- Clear unavailable-provider state.
+
+Never automatically select an unreliable match.
+
+## 18.5 Subtitle synchronization
+
+Provide:
+
+- Increase delay.
+- Decrease delay.
+- Millisecond precision.
+- Reset.
+- Per-video preferences.
+
+Quick adjustments:
+
+- -500 ms.
+- -250 ms.
+- -100 ms.
+- +100 ms.
+- +250 ms.
+- +500 ms.
+
+## 18.6 Subtitle appearance
+
+Allow:
+
+- Font family.
+- Font size.
+- Weight.
+- Bold.
+- Italic.
+- Text colour.
+- Outline colour.
+- Outline thickness.
+- Shadow.
+- Background opacity.
+- Background colour.
+- Position.
+- Alignment where supported.
+- Line spacing.
+- Safe-area margins.
+
+Ensure readability on light and dark scenes.
+
+## 18.7 Translation
+
+Optional translation must use legitimate services.
+
+Do not silently upload subtitle files or video content.
+
+Clearly label original and translated subtitles.
+
+Do not make paid translation services mandatory.
+
+---
+
+# SECTION 19 — AUDIO TRACK STUDIO
+
+Create a dedicated audio selector.
+
+Display:
+
+- Language.
+- Codec.
+- Channel layout.
+- Sample rate when known.
+- Track description.
+- Default/forced flags when available.
+
+Controls:
+
+- Select track.
+- Disable audio where supported.
+- Audio delay.
+- Left/right balance where supported.
+- Channel selection where supported.
+- Volume.
+- Normalization where supported.
+
+Support:
+
+- Embedded audio.
+- External audio where compatible.
+- Multiple languages.
+- Commentary.
+- Audio description.
+
+Save preferences per video when enabled.
+
+All changes must affect actual playback.
+
+---
+
+# SECTION 20 — DECODER STUDIO
+
+Create a dedicated decoder interface.
+
+## Modes
+
+- Automatic.
+- Hardware decoding.
+- Software decoding.
+- Compatible alternative backend.
+
+Only show modes that are actually implemented.
+
+Automatic must be the default.
+
+Use codec capability information and real decoder failures to determine fallback.
+
+## Hardware decoding
+
+Explain:
+
+- Lower CPU usage in many cases.
+- Potentially better battery efficiency.
+- Hardware-specific codec/profile limitations.
+
+## Software decoding
+
+Offer where:
+
+- Hardware decoding fails.
+- User explicitly chooses it.
+- A validated software fallback exists.
+
+## Decoder information
+
+Display:
+
+- Decoder name.
+- Hardware/software status.
+- Codec.
+- Resolution.
+- Frame rate.
+- Output surface.
+- Rendering statistics.
+
+## Recovery
+
+On decoder failure:
+
+1. Capture actual error.
+2. Release failed resources.
+3. Preserve position.
+4. Offer compatible fallback.
+5. Retry safely.
+6. Avoid infinite restart loops.
+7. Record useful diagnostics.
+
+Do not claim that Media3 provides a universal decoder switch for every codec. Implement backend-specific controls honestly.
+
+---
+
+# SECTION 21 — ADVANCED TIMELINE AND SEEKING
+
+Provide:
+
+- Accurate seeking.
+- Current position.
+- Remaining time.
+- Total duration.
+- Fine seeking.
+- Seek intervals.
+- Chapter markers.
+- Bookmark markers.
+- User-defined intro/outro markers.
+- Frame stepping where reliable.
+
+## Seek preview
+
+Where feasible:
+
+- Extract low-resolution preview frames.
+- Show a thumbnail above the timeline.
+- Update during scrubbing.
+- Perform extraction asynchronously.
+- Cache generated previews.
+- Avoid decoding expensive frames on the UI thread.
+
+## Frame stepping
+
+Provide previous/next frame only when the selected engine supports reliable frame-level navigation.
+
+Do not simulate frame stepping using arbitrary time intervals and claim frame accuracy.
+
+---
+
+# SECTION 22 — BOOKMARKS AND PLAYBACK HISTORY
+
+## Bookmarks
+
+Implement:
+
+- Add at current position.
+- Name.
+- Description.
+- Edit time.
+- Delete.
+- Jump.
+- Export where feasible.
+
+## History
+
+Show:
+
+- Recently played.
+- Continue watching.
+- Completed.
+- Most watched.
+- Last played date.
+- Last position.
+
+Actions:
+
+- Clear individual item.
+- Clear all history.
+- Mark watched.
+- Mark unwatched.
+- Reset progress.
+
+Keep data local by default.
+
+---
+
+# SECTION 23 — PLAYLISTS AND COLLECTIONS
+
+Implement:
+
+- Video playlists.
+- Custom collections.
+- Movie collections.
+- Series collections.
+- Favourites.
+- Recently watched.
+- User-created groups.
+
+Operations:
+
+- Create.
+- Rename.
+- Delete.
+- Duplicate.
+- Reorder.
+- Add.
+- Remove.
+- Play all.
+- Shuffle.
+- Export.
+- Import compatible playlist metadata.
+
+Playback options:
+
+- Next.
+- Repeat one.
+- Repeat all.
+- Shuffle.
+- Stop after current.
+
+Preserve playlist order.
+
+Do not automatically include unrelated files.
+
+---
+
+# SECTION 24 — PICTURE-IN-PICTURE AND FLOATING PLAYER
+
+This is mandatory advanced functionality.
+
+## 24.1 Android PiP
+
+Implement real Android PiP.
+
+Requirements:
+
+- Enter from player.
+- Preserve playback.
+- Resize.
+- Show supported actions.
+- Restore full-screen.
+- Respect device support.
+- Handle lifecycle.
+- Update playback state.
+
+## 24.2 PSK floating player
+
+Provide an optional in-app floating playback panel.
+
+Controls:
+
+- Drag.
+- Resize where supported.
+- Minimize.
+- Close.
+- Play/pause.
+- Restore.
+
+Use appropriate application boundaries.
+
+Do not unnecessarily request `SYSTEM_ALERT_WINDOW`.
+
+If system-level overlay support is offered, make it optional and explain its permission.
+
+## 24.3 Background playback
+
+Support:
+
+- Background audio.
+- Lock-screen audio.
+- Notification controls.
+- Audio session handling.
+
+Use proper Android service architecture.
+
+---
+
+# SECTION 25 — MEDIA SESSION AND BACKGROUND PLAYBACK
+
+Implement a real MediaSessionService.
+
+Support:
+
+- Play.
+- Pause.
+- Stop.
+- Previous.
+- Next.
+- Seek.
+- Playback speed where supported.
+- Notification controls.
+- Lock-screen controls.
+- Bluetooth media buttons.
+- Headset controls.
+- Audio focus.
+- Audio interruptions.
+- Service lifecycle.
+
+Use foreground-service requirements appropriate to the target Android version.
+
+Handle:
+
+- Incoming calls.
+- Audio focus loss.
+- Bluetooth disconnection.
+- Headset removal.
+- Task removal.
+- Process recreation.
+- Notification permission denial.
+
+Do not allow the service to run unnecessarily.
+
+Maintain playback continuity safely.
+
+---
+
+# SECTION 26 — CASTING AND EXTERNAL DISPLAY
+
+Evaluate:
+
+- Android MediaRouter.
+- Google Cast SDK where configured and licensed.
+- DLNA/UPnP.
+- Compatible external display output.
+
+Interface:
+
+- Device discovery.
+- Device name.
+- Connection state.
+- Disconnect.
+- Playback status.
+- Volume where supported.
+- Subtitle availability.
+
+Casting must be capability-aware.
+
+Do not claim that every local file can be cast.
+
+If the receiver cannot decode the original media, explain the limitation.
+
+Offer compatible playback only where a valid alternative exists.
+
+Do not silently perform expensive transcoding.
+
+Google Cast configuration must not be falsely treated as complete without developer configuration.
+
+---
+
+# SECTION 27 — NETWORK STREAMING
+
+Create a dedicated Network & Online section.
+
+Evaluate compatible protocols:
+
+- HTTP.
+- HTTPS.
+- HLS.
+- DASH.
+- RTSP.
+- Other supported protocols.
+
+Additional network access:
+
+- SMB.
+- FTP.
+- WebDAV.
+
+Use maintained libraries.
+
+## Open URL
+
+Provide:
+
+- Enter URL.
+- Optional supported authentication.
+- Save stream.
+- Recent streams.
+- Stream information.
+- Play.
+
+## Network playback
+
+Implement:
+
+- Buffering.
+- Retry.
+- Network error recovery.
+- Position restoration where supported.
+- Track selection.
+- Captions where available.
+- Adaptive quality where supported.
+
+Quality options must reflect actual available source variants.
+
+Never bypass DRM or access restricted streams without authorization.
+
+Do not make local playback depend on networking.
+
+---
+
+# SECTION 28 — ONLINE SUBTITLES AND MEDIA METADATA
+
+Keep online functionality optional.
+
+## Metadata
+
+Allow retrieval of:
+
+- Movie title.
+- Description.
+- Release year.
+- Genre.
+- Poster.
+- Runtime.
+- Cast information where legally available.
+
+Use legitimate metadata providers and current API terms.
+
+Features:
+
+- Manual matching.
+- Automatic suggestions.
+- Local cache.
+- Refresh.
+- Disable retrieval.
+- Clear cached metadata.
+
+Never upload local videos automatically.
+
+Never fabricate descriptions, posters or ratings.
+
+Never require an account for ordinary local playback.
+
+---
+
+# SECTION 29 — PRIVATE FOLDER
+
+Create an optional private media organization feature.
+
+Allow:
+
+- Create private folder.
+- Select videos.
+- Move supported files.
+- Unlock with device authentication or PIN.
+- Hide private items from normal views.
+- Restore media.
+- Recover safely where possible.
+
+Security requirements:
+
+Do not claim that merely hiding a file or renaming its extension encrypts it.
+
+For genuine protection:
+
+- Use authenticated modern encryption.
+- Use Android Keystore appropriately.
+- Protect key material.
+- Handle authentication safely.
+- Protect thumbnails.
+- Prevent private content leaking into notifications.
+- Avoid public media indexing.
+- Explain recovery limitations.
+
+Do not destroy the original media if an operation fails halfway.
+
+Implement transactional file movement and recovery.
+
+---
+
+# SECTION 30 — VIDEO INFORMATION AND FILE MANAGEMENT
+
+Every video must have a comprehensive detail page.
+
+## Information
+
+- Name.
+- Accessible location.
+- File size.
+- Duration.
+- Format.
+- Container.
+- Codec.
+- Resolution.
+- Frame rate.
+- Bitrate.
+- Audio tracks.
+- Subtitle tracks.
+- HDR metadata.
+- Modification date.
+- Watched progress.
+
+## Actions
+
+- Play.
+- Resume.
+- Rename.
+- Share.
+- Delete.
+- Favourite.
+- Add to playlist.
+- View metadata.
+- Edit user metadata.
+- Open folder.
+- Add bookmark.
+
+Use SAF and MediaStore permissions correctly.
+
+For deletion, show an appropriate confirmation.
+
+Distinguish permanent deletion from removal from the library.
+
+Handle permission failures gracefully.
+
+---
+
+# SECTION 31 — GLOBAL SEARCH
+
+Implement fast local search.
+
+Search:
+
+- Filename.
+- Title.
+- Folder.
+- Movie.
+- Series.
+- Episode.
+- Collection.
+- Playlist.
+
+Features:
+
+- Instant search.
+- Search history.
+- Recent searches.
+- Filters.
+- Sorting.
+- Partial matching.
+- Typo tolerance.
+- Folder-specific search.
+
+Use Room indexes.
+
+Debounce queries.
+
+Do not rescan the entire device on every keystroke.
+
+---
+
+# SECTION 32 — INCREMENTAL VIDEO SCANNER
+
+Build a reliable scanner.
+
+## Initial scan
+
+Detect accessible videos.
+
+Read:
+
+- Metadata.
+- Duration.
+- Resolution.
+- Codec where available.
+- Thumbnail.
+- Frame rate where available.
+- Track information when appropriate.
+
+Store results in Room.
+
+## Incremental scan
+
+Detect:
+
+- New files.
+- Changed files.
+- Deleted files.
+- Unavailable URIs.
+- Changed metadata.
+
+Avoid unnecessary thumbnail extraction.
+
+## Scanner settings
+
+- Scan all accessible folders.
+- Selected folders.
+- Excluded folders.
+- Hidden media.
+- Rescan.
+- Clear stale records.
+- Cancel.
+- View errors.
+
+Use WorkManager for suitable deferrable operations, not every immediate foreground scan.
+
+Provide progress feedback.
+
+Avoid blocking the main thread.
+
+---
+
+# SECTION 33 — FORMAT AND CODEC COMPATIBILITY
+
+Distinguish file containers from codecs.
+
+## Containers to evaluate
+
+- MP4.
+- MKV.
+- WebM.
+- MOV.
+- AVI.
+- 3GP.
+- TS.
+- M2TS.
+- MPEG.
+- FLV.
+- OGG.
+- Other supported containers.
+
+## Video codecs
+
+- H.264/AVC.
+- H.265/HEVC.
+- VP8.
+- VP9.
+- AV1.
+- MPEG-4.
+- MPEG-2.
+- MPEG-1.
+- VC-1 where supported.
+- Other compatible codecs.
+
+## Audio codecs
+
+- AAC.
+- MP3.
+- AC3 where supported.
+- E-AC3 where supported.
+- FLAC.
+- Opus.
+- Vorbis.
+- DTS where legally and technically supported.
+- PCM.
+- Other compatible codecs.
+
+Requirements:
+
+- Test actual files.
+- Inspect profiles.
+- Detect unsupported combinations.
+- Display understandable errors.
+- Use a validated fallback.
+- Respect patent and licence requirements.
+- Never claim compatibility solely from the filename extension.
+
+Do not bundle restricted codecs without licence review.
+
+---
+
+# SECTION 34 — AUDIO, VIDEO AND SUBTITLE SYNCHRONIZATION
+
+Implement accurate synchronization.
+
+Support:
+
+- Audio delay.
+- Subtitle delay.
+- Playback-speed synchronization.
+- Frame timing.
+- Seeking.
+- Decoder recovery.
+
+Provide adjustment controls.
+
+If playback becomes desynchronized:
+
+1. Identify measurable problems where possible.
+2. Provide user adjustments.
+3. Preserve original files.
+4. Reset easily.
+5. Remember per-video settings when enabled.
+
+Test multiple audio and subtitle combinations.
+
+---
+
+# SECTION 35 — THUMBNAILS AND POSTER ENGINE
+
+Build a dedicated thumbnail subsystem.
+
+Support:
+
+- Video thumbnails.
+- Embedded artwork where available.
+- Poster frames.
+- Custom poster selection.
+- Refresh.
+- Fallback artwork.
+- Cache management.
+
+Performance:
+
+- Generate asynchronously.
+- Avoid extracting every video frame during launch.
+- Use low-resolution thumbnails in grids.
+- Load larger artwork on details pages.
+- Implement memory-bounded LRU caching.
+- Reuse existing cached thumbnails.
+- Avoid duplicate extraction.
+- Handle unsupported files.
+
+Do not store large bitmaps in Room.
+
+Do not use full-resolution frames for every library card.
+
+---
+
+# SECTION 36 — AUTO-NEXT AND END-OF-VIDEO BEHAVIOUR
+
+Implement configurable behaviour:
+
+- Stop.
+- Play next in folder.
+- Play next in playlist.
+- Play next episode.
+- Repeat current.
+- Repeat all.
+- Shuffle.
+
+Auto-next interface:
+
+- Next thumbnail.
+- Next title.
+- Countdown.
+- Cancel.
+- Play now.
+
+Do not automatically play unrelated files.
+
+Allow users to disable the countdown.
+
+Preserve expected playlist order.
+
+---
+
+# SECTION 37 — COMPLETE SETTINGS SYSTEM
+
+Create dedicated settings categories.
+
+## Player
+
+- Auto-hide.
+- Timeout.
+- Double-tap.
+- Seek interval.
+- Long-press speed.
+- Touch lock.
+- Full-screen.
+
+## Playback
+
+- Resume.
+- Auto-next.
+- Repeat.
+- Shuffle.
+- Default speed.
+- Background audio.
+- Screen awake.
+- Sleep behaviour.
+
+## Gestures
+
+- Brightness.
+- Volume.
+- Seeking.
+- Double-tap.
+- Swipe.
+- Long press.
+- Sensitivity.
+- Reset.
+
+## Video
+
+- Aspect ratio.
+- Zoom.
+- Resolution.
+- Frame-rate matching.
+- Rendering.
+
+## HDR
+
+- Detection.
+- Automatic output.
+- Tone mapping.
+- HDR information.
+- SDR output.
+
+## Audio
+
+- Track preference.
+- Delay.
+- Volume.
+- Channels.
+- Output information.
+
+## Subtitles
+
+- Language.
+- Font.
+- Size.
+- Colour.
+- Position.
+- Outline.
+- Synchronization.
+- Online provider.
+- Auto-detection.
+
+## Decoder
+
+- Automatic.
+- Hardware.
+- Software.
+- Compatible alternatives.
+- Information.
+
+## Orientation
+
+- Auto rotate.
+- Portrait.
+- Landscape.
+- Sensor.
+- Lock.
+
+## Library
+
+- Folders.
+- Exclusions.
+- Sort.
+- Thumbnails.
+- Metadata.
+- Hidden files.
+
+## Network
+
+- Streaming.
+- URLs.
+- Network shares.
+- Buffering.
+- Subtitle providers.
+
+## Appearance
+
+- Light.
+- Dark.
+- AMOLED.
+- Dynamic colour.
+- Accent.
+- Themes.
+- Animations.
+- Typography.
+
+## Storage
+
+- Indexed files.
+- Thumbnail cache.
+- Database.
+- Clear cache.
+- Backup and restore.
+
+## Privacy
+
+- History.
+- Private folder.
+- Network permissions.
+- Metadata.
+- Clear local data.
+
+## About
+
+- Application name.
+- Version.
+- Build.
+- Licences.
+- Privacy.
+- Feedback.
+
+Every setting must persist.
+
+Settings that cannot apply to the current device must explain why.
+
+---
+
+# SECTION 38 — PSK DESIGN SYSTEM AND PREMIUM UI/UX
+
+Create an original visual identity.
+
+Do not copy another application's exact screen layouts or assets.
+
+## Colour system
+
+Support:
+
+- Deep AMOLED black.
+- Charcoal.
+- Neutral dark.
+- Clean light.
+- PSK accent colour.
+- High-contrast controls.
+
+Themes:
+
+- System.
+- Light.
+- Dark.
+- AMOLED.
+- Dynamic colour.
+- Custom accent.
+
+## Components
+
+Create reusable components:
+
+- Video card.
+- Poster card.
+- Folder card.
+- Mini-player.
+- Playback toolbar.
+- Control overlay.
+- Subtitle sheet.
+- Audio sheet.
+- Quality sheet.
+- Decoder sheet.
+- Information sheet.
+- Gesture indicator.
+- Loading indicator.
+- Error dialog.
+- Empty state.
+- Confirmation dialog.
+
+## Design principles
+
+- Clear hierarchy.
+- Consistent spacing.
+- Professional typography.
+- Meaningful icons.
+- Discoverable controls.
+- Appropriate touch targets.
+- Smooth transitions.
+- Reduced-motion support.
+- No unnecessary clutter.
+- No deceptive badges.
+- No decorative but inactive buttons.
+
+## Player design
+
+Use an immersive video-first interface.
+
+Controls should disappear automatically.
+
+Keep subtitle visibility clear.
+
+Make important controls easy to reach.
+
+Use subtle feedback for gestures.
+
+Support portrait and landscape content.
+
+---
+
+# SECTION 39 — TABLET AND LARGE-SCREEN EXPERIENCE
+
+Build a genuinely adaptive tablet experience.
+
+Do not simply stretch phone layouts.
+
+## Portrait tablet
+
+- Navigation rail.
+- Two-column or adaptive video grid.
+- Larger cards.
+- Persistent mini-player.
+- Expanded detail panels.
+
+## Landscape tablet
+
+- Left navigation/library.
+- Right content.
+- Expanded information.
+- Responsive floating player.
+
+## Full-screen tablet playback
+
+- Responsive controls.
+- Wide timeline.
+- Side panels where appropriate.
+- Subtitle-safe positioning.
+- Track selector panels.
+
+Test:
+
+- Small phones.
+- Large phones.
+- Small tablets.
+- Large tablets.
+- Portrait.
+- Landscape.
+- Split-screen where supported.
+
+---
+
+# SECTION 40 — PRIVACY, SECURITY AND ANDROID PERMISSIONS
+
+The core application must work offline.
+
+Prohibited:
+
+- Mandatory accounts.
+- Advertisements.
+- Paid subscriptions.
+- Tracking SDKs.
+- Unnecessary analytics.
+- Hidden collection.
+- Automatic video uploads.
+- Unauthorized streaming.
+- DRM circumvention.
+
+## Permissions
+
+Use only permissions required for actual functionality.
+
+Evaluate:
+
+- `READ_MEDIA_VIDEO`.
+- Appropriate older Android storage permissions.
+- SAF.
+- Notification permissions.
+- Foreground-service permissions.
+- PiP configuration.
+- Internet permission for enabled network functionality.
+
+Handle Android version differences.
+
+Do not request `MANAGE_EXTERNAL_STORAGE` unnecessarily.
+
+Do not request overlay permissions unnecessarily.
+
+Do not store credentials in plain text.
+
+Use secure credential storage.
+
+Protect private media from thumbnails and notifications.
+
+Provide a privacy policy that accurately describes application behaviour.
+
+Do not claim zero data collection if optional network integrations transmit requests.
+
+---
+
+# SECTION 41 — PERFORMANCE AND DEVICE OPTIMIZATION
+
+Optimize for entry-level, mid-range and flagship Android devices.
+
+Targets:
+
+- Fast startup.
+- Responsive browsing.
+- Efficient scanning.
+- Smooth thumbnail scrolling.
+- Stable playback.
+- Accurate seeking.
+- Low idle memory.
+- Efficient decoding.
+- Battery-conscious background work.
+- No unnecessary decoder recreation.
+- No main-thread blocking.
+- No playback crashes during navigation.
+
+## Stress tests
+
+Test:
+
+1. 1,000 videos.
+2. 10,000 indexed media records.
+3. 4K playback where supported.
+4. Long-duration files.
+5. High-bitrate files.
+6. Large MKV files.
+7. HDR media.
+8. Multiple subtitles.
+9. Multiple audio tracks.
+10. Repeated seeking.
+11. Rotation during playback.
+12. PiP transitions.
+13. Lock/unlock.
+14. Bluetooth output.
+15. Decoder failure.
+16. Permission revocation.
+17. Network interruption.
+18. Extended background playback.
+19. Repeated navigation.
+20. Application process recreation.
+
+Measure:
+
+- Dropped frames.
+- Decoder errors.
+- Buffering.
+- Memory.
+- CPU.
+- Battery where measurable.
+- Thumbnail generation.
+- Startup time.
+
+Do not invent benchmark numbers.
+
+Report actual measurements.
+
+---
+
+# SECTION 42 — ACCESSIBILITY AND INTERNATIONALIZATION
+
+Implement:
+
+- TalkBack.
+- Semantic labels.
+- Accessible controls.
+- High contrast.
+- Scalable text.
+- Keyboard navigation where relevant.
+- Reduced motion.
+- Readable subtitle controls.
+- Accessible playback errors.
+- Large touch targets.
+
+Do not use icon-only controls without meaningful descriptions.
+
+Prepare the architecture for localization.
+
+At minimum, separate all user-visible strings from source logic.
+
+Provide a localization-ready resource structure.
+
+Avoid hardcoded text throughout Compose screens.
+
+Support Unicode filenames and international subtitle text.
+
+Test Hindi and other Indic text rendering, including long filenames and subtitle positioning.
+
+---
+
+# SECTION 43 — ROOM DATABASE AND DATA ARCHITECTURE
+
+Create appropriate Room entities.
+
+Required entities:
+
+- VideoEntity.
+- FolderEntity.
+- CollectionEntity.
+- PlaylistEntity.
+- PlaylistVideoEntity.
+- PlaybackHistoryEntity.
+- PlaybackProgressEntity.
+- BookmarkEntity.
+- SubtitleEntity.
+- SubtitlePreferenceEntity.
+- AudioTrackPreferenceEntity.
+- VideoPreferenceEntity.
+- ThumbnailEntity.
+- NetworkStreamEntity.
+- UserSettingsEntity.
+- ScanRecordEntity.
+- PrivateMediaEntity where applicable.
+
+## Video metadata
+
+Store:
+
+- Stable media identifier.
+- Content URI.
+- Display name.
+- Title.
+- Duration.
+- File size.
+- MIME type.
+- Container.
+- Codec.
+- Resolution.
+- Frame rate.
+- Bitrate.
+- Date added.
+- Date modified.
+- Thumbnail reference.
+- Last played.
+- Playback position.
+- Watched status.
+- Favourite status.
+
+Use stable identifiers appropriate to MediaStore/SAF.
+
+Do not rely solely on filesystem paths.
+
+## Database requirements
+
+- Appropriate indexes.
+- Search optimization.
+- Transactions.
+- Migration strategy.
+- Foreign keys where appropriate.
+- Referential integrity.
+- Efficient pagination.
+- No large bitmap blobs.
+- Safe recovery.
+
+Persist only data necessary for application functionality.
+
+Never reset the entire database to solve a migration problem.
+
+---
+
+# SECTION 44 — ERROR HANDLING, RECOVERY AND DIAGNOSTICS
+
+Implement specific error states.
+
+| Error | Required behaviour |
+|---|---|
+| Unsupported codec | Explain and offer compatible decoder |
+| Corrupt file | Report without crashing |
+| Decoder failure | Attempt validated fallback |
+| HDR unsupported | Explain actual device limitation |
+| Subtitle missing | Offer import/search |
+| Subtitle mismatch | Allow manual selection |
+| Audio/video desync | Offer adjustment |
+| File deleted | Update library safely |
+| Permission denied | Explain required access |
+| Network interruption | Retry and preserve state |
+| Cast disconnected | Offer local playback recovery |
+| PiP unavailable | Continue full-screen |
+| Thumbnail failure | Use fallback |
+| Database migration error | Recover safely |
+| Storage unavailable | Explain and rescan |
+| Service termination | Restore state where possible |
+
+Use structured error categories.
+
+Do not show the same generic error for every problem.
+
+Do not silently discard user settings or progress.
+
+Create useful diagnostic logs without recording sensitive credentials or private media contents.
+
+Provide an optional local diagnostic export.
+
+---
+
+# SECTION 45 — COMPLETE TESTING AND QUALITY ASSURANCE
+
+Testing must be part of development, not an optional final step.
+
+## 45.1 Unit tests
+
+Test:
+
+- Playback state.
+- Repository logic.
+- Scanner filtering.
+- Sorting.
+- Search.
+- Resume.
+- Completion detection.
+- Playlist order.
+- Subtitle matching.
+- Subtitle delay calculations.
+- Audio preferences.
+- Orientation preferences.
+- Gesture configuration.
+- Database operations.
+- Migrations.
+- Error mapping.
+
+## 45.2 Compose UI tests
+
+Test:
+
+- Navigation.
+- Home dashboard.
+- Video library.
+- Folder browser.
+- Search.
+- Selection mode.
+- Settings.
+- Player controls.
+- Subtitle menu.
+- Audio menu.
+- Lock interface.
+- Mini-player.
+- Empty states.
+- Permission denial states.
+
+## 45.3 Instrumentation tests
+
+Test:
+
+- MediaStore access.
+- SAF access.
+- Media3 initialization.
+- Actual local playback.
+- Seeking.
+- Pause/resume.
+- Audio track switching.
+- Subtitle loading.
+- Service lifecycle.
+- Notification controls.
+- PiP where supported.
+- Orientation changes.
+- Database persistence.
+
+## 45.4 Media test corpus
+
+Create a legal test-media collection covering:
+
+- MP4.
+- MKV.
+- WebM.
+- MOV.
+- AVI.
+- H.264.
+- HEVC.
+- VP9.
+- AV1.
+- AAC.
+- FLAC.
+- Opus.
+- SRT.
+- ASS.
+- SSA.
+- VTT.
+- Multiple audio tracks.
+- Multiple subtitle tracks.
+- HDR10.
+- HLG.
+- Other supported HDR samples.
+
+Do not assume every test sample is supported by every device.
+
+Record actual results.
+
+## 45.5 Device testing
+
+Test on:
+
+- Low-end Android device.
+- Mid-range Android device.
+- Flagship Android device.
+- Small phone.
+- Large phone.
+- Tablet.
+
+Verify device-dependent features individually.
+
+## 45.6 Regression testing
+
+After changing the playback engine, verify:
+
+- Playback.
+- Seeking.
+- Resume.
+- Track selection.
+- Subtitle sync.
+- Audio sync.
+- Orientation.
+- PiP.
+- Background service.
+- Notification controls.
+
+After changing storage code, verify:
+
+- Existing media references.
+- Folder permissions.
+- Scanner.
+- Rename.
+- Delete.
+- Share.
+- Library refresh.
+
+Never fix one feature by silently breaking another.
+
+## 45.7 CI test reporting
+
+Generate:
+
+- Unit-test reports.
+- Instrumentation-test reports where executed.
+- Lint reports.
+- Compilation reports.
+- Dependency information.
+- Build artifacts.
+
+Never fabricate successful test reports.
+
+---
+
+# SECTION 46 — GITHUB REPOSITORY, GRADLE AND AUTOMATED APK/AAB RELEASE
+
+Create or update:
+
+`.github/workflows/android-release.yml`
+
+## 46.1 Workflow triggers
+
+Support:
+
+- Push to main.
+- Push to development.
+- Pull requests.
+- Manual workflow dispatch.
+- Version tags.
+
+## 46.2 Environment
+
+Install:
+
+- Compatible JDK.
+- Android SDK.
+- Required SDK platforms.
+- Build tools.
+- Gradle wrapper.
+- Required native dependencies.
+
+Use a stable, compatible version matrix.
+
+Do not blindly upgrade every dependency.
+
+## 46.3 Required pipeline
+
+1. Checkout repository.
+2. Validate repository state.
+3. Install JDK.
+4. Configure Android SDK.
+5. Set up Gradle caching.
+6. Validate Gradle wrapper.
+7. Validate Gradle configuration.
+8. Run unit tests.
+9. Run Android Lint.
+10. Compile debug.
+11. Build debug APK.
+12. Build release APK.
+13. Build release AAB.
+14. Sign release outputs when secrets are available.
+15. Verify signatures.
+16. Generate SHA-256 checksums.
+17. Upload artifacts.
+18. Upload test reports.
+19. Upload lint reports.
+20. Publish GitHub Release for version tags.
+
+## 46.4 Signing secrets
+
+Use:
+
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
+
+Decode the keystore securely.
+
+Never commit signing credentials.
+
+Never print them in logs.
+
+Use a stable signing identity across releases.
+
+Do not create a temporary replacement key when an existing production key is required.
+
+## 46.5 Signing verification
+
+Use Android signing verification tools.
+
+Verify the generated release APK.
+
+Verify the AAB signing configuration and expected signer information.
+
+Do not claim signed release status merely because an output file exists.
+
+## 46.6 Artifact names
+
+Use:
+
+- `PSK-Video-Player-debug.apk`
+- `PSK-Video-Player-release.apk`
+- `PSK-Video-Player-release.aab`
+
+Include version and build number in artifact metadata.
+
+## 46.7 Workflow failure handling
+
+When a workflow fails:
+
+1. Read complete logs.
+2. Identify the first genuine error.
+3. Separate warnings from failures.
+4. Locate the responsible code or configuration.
+5. Fix the root cause.
+6. Commit and push.
+7. Rerun.
+8. Verify the new result.
+
+Do not disable tests or lint merely to obtain a green workflow.
+
+If external secrets are unavailable, complete all independent checks and report the precise limitation.
+
+## 46.8 Required release documentation
+
+Provide:
+
+- Build version.
+- Build number.
+- Commit hash.
+- JDK version.
+- Android SDK version.
+- Gradle version.
+- Test result.
+- Lint result.
+- Signing result.
+- Artifact checksums.
+- APK/AAB download links.
+
+---
+
+# SECTION 47 — COMPLETE DEVELOPMENT PHASES AND ACCEPTANCE CHECKLIST
+
+Follow this dependency-aware development sequence.
+
+## Phase 1 — Existing project audit
+
+- Inspect source.
+- Inspect GitHub.
+- Identify existing features.
+- Identify missing functionality.
+- Identify broken functionality.
+- Review dependencies.
+- Review licences.
+- Create project audit.
+
+## Phase 2 — Architecture and foundation
+
+- Native Android project.
+- Kotlin.
+- Compose.
+- Gradle.
+- Hilt.
+- Navigation.
+- Themes.
+- Room.
+- DataStore.
+- Permissions.
+
+## Phase 3 — Local media
+
+- MediaStore.
+- SAF.
+- Scanner.
+- Metadata.
+- Thumbnails.
+- Folder browser.
+- Video library.
+- Search.
+
+## Phase 4 — Playback engine
+
+- Media3.
+- Playback controller.
+- Video surface.
+- Seeking.
+- Playback state.
+- MediaSession.
+- MediaSessionService.
+- Notifications.
+
+## Phase 5 — Player experience
+
+- Full-screen.
+- Gestures.
+- Lock.
+- Speed.
+- Orientation.
+- Zoom.
+- Aspect ratio.
+- Brightness.
+- Volume.
+
+## Phase 6 — Subtitle and audio
+
+- Embedded subtitles.
+- External subtitles.
+- Subtitle matching.
+- Online provider integration.
+- Subtitle Studio.
+- Audio tracks.
+- Audio delay.
+- Subtitle delay.
+
+## Phase 7 — Video quality
+
+- HDR detection.
+- Compatible HDR output.
+- Tone mapping where supported.
+- Decoder information.
+- Resolution.
+- Frame rate.
+- Video rendering.
+- Diagnostics.
+
+## Phase 8 — Advanced playback
+
+- PiP.
+- Floating player.
+- Background audio.
+- Casting.
+- Network streaming.
+- Bookmarks.
+- History.
+- Playlists.
+- Auto-next.
+
+## Phase 9 — Advanced library
+
+- Collections.
+- Movie organization.
+- Series.
+- Metadata.
+- Private folder.
+- File operations.
+- Tablet experience.
+- Widgets.
+
+## Phase 10 — Reliability
+
+- Stress tests.
+- Performance.
+- Security.
+- Accessibility.
+- Database migration.
+- Error recovery.
+- Device compatibility.
+
+## Phase 11 — Release
+
+- GitHub workflow.
+- Debug APK.
+- Signed APK.
+- AAB.
+- Signature verification.
+- Reports.
+- Documentation.
+- Release notes.
+
+### Complete functional acceptance checklist
+
+**Core playback**
+
+- [ ] Real local video playback.
+- [ ] Play/pause.
+- [ ] Seeking.
+- [ ] Previous/next.
+- [ ] Auto-next.
+- [ ] Speed.
+- [ ] Resume.
+- [ ] Full-screen.
+- [ ] Screen awake.
+- [ ] Screen lock.
+
+**Gestures**
+
+- [ ] Brightness.
+- [ ] Volume.
+- [ ] Horizontal seek.
+- [ ] Double-tap.
+- [ ] Long-press speed.
+- [ ] Custom gestures.
+
+**Display**
+
+- [ ] Auto rotation.
+- [ ] Manual orientation.
+- [ ] Rotation lock.
+- [ ] Aspect ratio.
+- [ ] Zoom.
+- [ ] Pinch.
+- [ ] Immersive mode.
+
+**Subtitles**
+
+- [ ] SRT.
+- [ ] ASS/SSA.
+- [ ] VTT.
+- [ ] Embedded.
+- [ ] External.
+- [ ] Online search.
+- [ ] Language.
+- [ ] Delay.
+- [ ] Font.
+- [ ] Size.
+- [ ] Colour.
+- [ ] Position.
+
+**Audio**
+
+- [ ] Multiple tracks.
+- [ ] Language selection.
+- [ ] Audio delay.
+- [ ] Channel information.
+- [ ] Compatible external audio.
+
+**Video quality**
+
+- [ ] HDR detection.
+- [ ] HDR playback on compatible devices.
+- [ ] HDR information.
+- [ ] Tone mapping where supported.
+- [ ] 1080p tests.
+- [ ] 4K tests where supported.
+- [ ] Codec information.
+- [ ] Frame-rate information.
+- [ ] Decoder information.
+
+**Advanced**
+
+- [ ] PiP.
+- [ ] Floating player.
+- [ ] Background audio.
+- [ ] Casting where configured.
+- [ ] Network playback.
+- [ ] Bookmarks.
+- [ ] History.
+- [ ] Playlists.
+- [ ] Folders.
+- [ ] Search.
+- [ ] Private folder.
+- [ ] Widgets.
+
+**UI/UX**
+
+- [ ] Premium Home.
+- [ ] Video library.
+- [ ] Folder browser.
+- [ ] Full-screen player.
+- [ ] Tablet layout.
+- [ ] Landscape layout.
+- [ ] Dark theme.
+- [ ] Light theme.
+- [ ] AMOLED theme.
+- [ ] Accessibility.
+
+**Quality**
+
+- [ ] No critical crashes.
+- [ ] No fake controls.
+- [ ] No false HDR claims.
+- [ ] No unnecessary permissions.
+- [ ] No lost playback progress.
+- [ ] No uncontrolled background work.
+- [ ] No critical security defects.
+
+**Release**
+
+- [ ] Debug APK.
+- [ ] Release APK.
+- [ ] Release AAB.
+- [ ] Signature verified.
+- [ ] GitHub Actions successful.
+- [ ] Test reports available.
+- [ ] Release documentation complete.
+
+Do not mark the entire product complete merely because the first development phase has passed.
+
+Report acceptance per feature and phase.
+
+---
+
+# SECTION 48 — STRICT IMPLEMENTATION RULES AND FINAL EXECUTION COMMAND
+
+## 48.1 Strict implementation rules
+
+1. Every visible button must work.
+2. Every slider must change the actual corresponding feature.
+3. Every decoder option must represent a real available implementation.
+4. HDR must be detected from genuine media and output capabilities.
+5. Online subtitles must come from authorized sources.
+6. Auto rotation must use real Android orientation APIs.
+7. Screen lock must block unintended player interactions.
+8. Seeking must modify actual playback position.
+9. Video quality information must come from actual metadata.
+10. File operations must affect actual accessible files.
+11. Preferences must persist.
+12. Background playback must use Android lifecycle management.
+13. Playback must survive appropriate navigation and orientation changes.
+14. Unsupported formats must show understandable errors.
+15. No fake online catalogue.
+16. No placeholder controls.
+17. No fake playback progress.
+18. No unnecessary network dependency.
+19. No unnecessary permissions.
+20. No ignored compiler errors.
+21. No monolithic source files.
+22. No completion claims without evidence.
+23. No copied proprietary artwork.
+24. No unauthorized codec/API integration.
+25. No DRM bypass.
+26. No automatic upload of local media.
+27. No unnecessary telemetry.
+28. No database reset as a substitute for migration.
+29. No accidental deletion of original media.
+30. No duplicate playback services.
+31. No unbounded bitmap caching.
+32. No blocking work on the main thread.
+33. No infinite decoder recovery loops.
+34. No false support claims for unsupported devices.
+35. No removal of required features due to AI Studio preview limitations.
+
+## 48.2 First actions to perform
+
+Start immediately.
+
+**ACTION 1 — INSPECT THE EXISTING PROJECT**
+
+Read the existing files in the Google AI Studio workspace.
+
+Do not ask for the ZIP again.
+
+Identify the project root and actual Android module.
+
+**ACTION 2 — AUDIT THE CURRENT IMPLEMENTATION**
+
+Create:
+
+`docs/PROJECT_AUDIT.md`
+
+Record the actual state of the application.
+
+**ACTION 3 — CREATE THE IMPLEMENTATION MATRIX**
+
+Create:
+
+`docs/FEATURE_VERIFICATION_MATRIX.md`
+
+Map every requirement from Sections 1–48 to actual source files, dependencies and tests.
+
+**ACTION 4 — IDENTIFY THE FIRST IMPLEMENTATION PHASE**
+
+Determine the correct next step from the actual state of the existing project.
+
+Do not rebuild working modules unnecessarily.
+
+**ACTION 5 — IMPLEMENT REAL SOURCE CODE**
+
+Modify existing Kotlin files and create missing files.
+
+Do not merely explain what needs to be written.
+
+**ACTION 6 — TEST WHAT IS AVAILABLE**
+
+Run all checks supported by the current environment.
+
+Do not falsely report unavailable native tests as successful.
+
+**ACTION 7 — UPDATE GITHUB ACTIONS**
+
+Create or improve:
+
+`.github/workflows/android-release.yml`
+
+Ensure the workflow can build the native Android application in GitHub-hosted runners.
+
+**ACTION 8 — PUSH SOURCE CHANGES**
+
+Use the connected GitHub repository.
+
+Never claim a push succeeded without confirmation.
+
+**ACTION 9 — RUN AND VERIFY CI**
+
+Check the actual GitHub Actions result.
+
+Investigate failures and correct them.
+
+**ACTION 10 — DELIVER THE BUILD**
+
+Provide the actual APK and AAB artifacts from GitHub Actions.
+
+Do not invent links.
+
+## 48.3 Final delivery report
+
+At the end of each implementation phase, report:
+
+**Project status**
+
+- Existing files inspected.
+- Files created.
+- Files modified.
+- Features implemented.
+- Existing features preserved.
+- Dependencies added or changed.
+- Known limitations.
+
+**Verification status**
+
+- Source implementation.
+- Compilation.
+- Unit tests.
+- Lint.
+- Instrumentation tests.
+- Device tests.
+- GitHub Actions result.
+
+**GitHub status**
+
+- Repository.
+- Branch.
+- Commit hash.
+- Push status.
+- Workflow run.
+
+**Build status**
+
+- Debug APK.
+- Release APK.
+- Release AAB.
+- Signing verification.
+- Artifact links.
+
+**Outstanding work**
+
+- Incomplete features.
+- Blocked integrations.
+- Missing external configuration.
+- Device-specific tests still required.
+
+Never hide incomplete work.
+
+Never invent build results.
+
+## 48.4 Final execution instruction
+
+You have received the complete product specification.
+
+The product decisions have already been made.
+
+Do not ask unnecessary clarification questions.
+
+Do not respond with another roadmap instead of development.
+
+Do not stop at a design prototype.
+
+Do not replace the native player with a website.
+
+Do not ask the user to re-upload files that are already present in the Google AI Studio workspace.
+
+Inspect the project and begin actual implementation.
+
+Preserve all original requirements.
+
+Implement native Android functionality using Kotlin, Jetpack Compose, AndroidX Media3 and appropriate Android APIs.
+
+Configure GitHub Actions for real Android builds.
+
+Push source modifications to GitHub when authorized.
+
+Use GitHub Actions to compile, test, lint, sign and package the application.
+
+Verify every claim.
+
+The final objective is a production-quality Android application that users can install and use without relying on a mandatory online service.
+
+**Build PSK Video Player as a real product, not a demonstration.**
+
+---
+
+# FINAL PRODUCT EXPERIENCE
+
+When a user opens PSK Video Player:
+
+- The Home screen should feel organized and premium.
+- The video library should be fast and intelligent.
+- Folder browsing should feel natural.
+- Playback should be smooth and reliable.
+- Gestures should respond accurately.
+- Rotation should adapt intelligently.
+- Screen lock should prevent accidental touches.
+- Subtitles should be powerful and customizable.
+- Audio selection should be accurate.
+- HDR should reflect genuine device capability.
+- Decoder selection should use real available implementations.
+- PiP should behave like a native Android feature.
+- Floating playback should be convenient.
+- Network playback should handle interruptions gracefully.
+- Local playback should continue working without internet.
+- Privacy should be respected.
+- The application should adapt to phones and tablets.
+- Every important control should perform its actual function.
+
+The user must experience a coherent, powerful and beautifully designed media player.
+
+**PSK VIDEO PLAYER — EVERY FRAME. EVERY MOMENT. YOUR CONTROL.**

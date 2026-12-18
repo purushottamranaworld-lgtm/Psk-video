@@ -1,0 +1,361 @@
+name: PSK Video Player - Web PWA & Android Signed Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Release version name (e.g. 1.0.0)'
+        required: false
+        default: '1.0.0'
+  push:
+    branches:
+      - main
+      - master
+      - development
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+      - master
+      - development
+
+permissions:
+  contents: write
+
+concurrency:
+  group: psk-video-player-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build PSK Web PWA, Debug/Signed Release APK & AAB
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    env:
+      CI: true
+      GRADLE_OPTS: -Dorg.gradle.daemon=false
+
+    steps:
+      # 1. Checkout repository
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: true
+
+      # 2. Setup Node.js 22
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      # 3. Setup Bun (pinned 1.4.5 matching workspace)
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+
+      # 4. Setup Java JDK 21 (Temurin)
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      # 5. Setup Android SDK
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
+      # 6. Install Android SDK components matching app/build.gradle.kts
+      - name: Install Android SDK components
+        run: |
+          set -euo pipefail
+
+          yes | sdkmanager --licenses >/dev/null || true
+
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+          yes | sdkmanager --licenses >/dev/null || true
+
+      # 7. Setup Gradle 8.10.2 & ensure wrapper jar is available
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      # 8. Validate PSK Video Player Web PWA & Native Android structure
+      - name: Validate PSK Video Player project & version metadata
+        run: |
+          set -euo pipefail
+
+          test -f package.json
+          test -f bun.lock
+          test -f vite.config.ts
+          test -f index.html
+          test -f gradlew
+          test -f settings.gradle.kts
+          test -f build.gradle.kts
+          test -f gradle/libs.versions.toml
+          test -f app/build.gradle.kts
+          test -f app/proguard-rules.pro
+          test -f app/src/main/AndroidManifest.xml
+
+          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
+            gradle wrapper --gradle-version 8.10.2
+          fi
+
+          chmod +x gradlew
+          ./gradlew --version
+          ./gradlew help --no-daemon
+
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            echo "PSK_VERSION_NAME=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          elif [ -n "${{ github.event.inputs.version_name }}" ]; then
+            echo "PSK_VERSION_NAME=${{ github.event.inputs.version_name }}" >> "$GITHUB_ENV"
+          else
+            PKG_VER=$(node -e "console.log(JSON.parse(require('fs').readFileSync('package.json','utf8')).version || '1.0.0')")
+            echo "PSK_VERSION_NAME=$PKG_VER" >> "$GITHUB_ENV"
+          fi
+          echo "PSK_BUILD_NUMBER=${{ github.run_number }}" >> "$GITHUB_ENV"
+
+      # 9. Install Web/PWA dependencies strictly from frozen lockfile
+      - name: Install dependencies (frozen lockfile)
+        run: |
+          set -euo pipefail
+          echo "Checking Bun version..."
+          bun --version
+          echo "Installing dependencies strictly from frozen bun.lock..."
+          bun install --frozen-lockfile
+          echo "Frozen lockfile verification successful."
+
+      # 10. Typecheck & execute all Web/PWA Vitest suites
+      - name: Lint and test PSK Video Player Web PWA
+        run: |
+          set -euo pipefail
+          bun run lint
+          bun run test
+
+      # 11. Build Web PWA & verify assets and bundle budgets
+      - name: Build PSK Video Player Web PWA
+        run: |
+          set -euo pipefail
+          bun run build
+          npm run verify:assets
+          npm run verify:budget
+
+      # 12. Verify production Web App / PWA bundle deliverables
+      - name: Verify PSK Web PWA bundle
+        run: |
+          set -euo pipefail
+          test -s dist/index.html
+          test -s dist/manifest.webmanifest
+          test -s dist/sw.js
+          test -d dist/assets
+          test -s dist/pwa-192x192.png
+          test -s dist/pwa-512x512.png
+          test -s dist/pwa-maskable-512x512.png
+          test -d dist/src/assets/images
+
+          DIST_SIZE=$(du -sh dist | awk '{print $1}')
+          echo "PSK_WEB_DIST_SIZE=$DIST_SIZE" >> "$GITHUB_ENV"
+          echo "Web PWA bundle verified ($DIST_SIZE)"
+
+      # 13. Upload production Web PWA artifact
+      - name: Upload Web PWA Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: psk-video-player-web-pwa-${{ env.PSK_VERSION_NAME }}
+          path: dist/
+          retention-days: 30
+          if-no-files-found: error
+
+      # 14. Decode and pre-validate Android Release Keystore via Java KeyStore check
+      - name: Decode and validate release keystore
+        id: keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${ANDROID_KEYSTORE_BASE64:-}" ] || [ -z "${ANDROID_KEYSTORE_PASSWORD:-}" ] || [ -z "${ANDROID_KEY_ALIAS:-}" ] || [ -z "${ANDROID_KEY_PASSWORD:-}" ]; then
+            echo "Release signing secrets not configured; Debug APK passes verification and Release APK/AAB will be built unsigned."
+            echo "has_signing=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > release-keystore.jks || \
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > release-keystore.jks
+
+          test -s release-keystore.jks
+
+          cat > /tmp/ValidateKey.java << 'EOF'
+          import java.io.File;
+          import java.security.Key;
+          import java.security.KeyStore;
+          import java.security.MessageDigest;
+          import java.security.cert.Certificate;
+          import java.security.cert.X509Certificate;
+          import java.util.HexFormat;
+
+          public class ValidateKey {
+            public static void main(String[] args) throws Exception {
+              File ksFile = new File("release-keystore.jks");
+              char[] storePass = System.getenv("ANDROID_KEYSTORE_PASSWORD").toCharArray();
+              String alias = System.getenv("ANDROID_KEY_ALIAS");
+              char[] keyPass = System.getenv("ANDROID_KEY_PASSWORD").toCharArray();
+
+              KeyStore ks = KeyStore.getInstance(ksFile, storePass);
+              if (!ks.containsAlias(alias)) {
+                throw new IllegalStateException("Key alias not found in keystore: " + alias);
+              }
+              if (!ks.isKeyEntry(alias)) {
+                throw new IllegalStateException("Alias is not a private key entry: " + alias);
+              }
+              Key key = ks.getKey(alias, keyPass);
+              if (key == null) {
+                throw new IllegalStateException("Failed to recover private key for alias: " + alias);
+              }
+              Certificate cert = ks.getCertificate(alias);
+              if (!(cert instanceof X509Certificate x509)) {
+                throw new IllegalStateException("Missing X509 certificate for alias: " + alias);
+              }
+              x509.checkValidity();
+              byte[] digest = MessageDigest.getInstance("SHA-256").digest(x509.getEncoded());
+              System.out.println("Keystore validated (" + ks.getType() + ")");
+              System.out.println("Certificate Subject: " + x509.getSubjectX500Principal().getName());
+              System.out.println("Certificate Valid Until: " + x509.getNotAfter());
+              System.out.println("Certificate SHA-256: " + HexFormat.ofDelimiter(":").withUpperCase().formatHex(digest));
+            }
+          }
+          EOF
+
+          java /tmp/ValidateKey.java
+          rm -f /tmp/ValidateKey.java /tmp/ValidateKey*.class
+
+          echo "ANDROID_KEYSTORE_PATH=release-keystore.jks" >> "$GITHUB_ENV"
+          echo "has_signing=true" >> "$GITHUB_OUTPUT"
+
+      # 15. Run isolated Kotlin unit tests & Android Lint
+      - name: Run Kotlin unit tests & Android Lint
+        run: |
+          set -euo pipefail
+          ./gradlew testDebugUnitTest --no-daemon
+          ./gradlew lintDebug --no-daemon
+
+      # 16. Build Debug APK and preserve Debug + test/lint reports prior to clean release
+      - name: Build Debug APK & stage CI reports
+        run: |
+          set -euo pipefail
+          ./gradlew assembleDebug --no-daemon
+
+          mkdir -p release-artifacts ci-reports/tests
+          DEBUG_APK=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          test -s "$DEBUG_APK"
+          cp "$DEBUG_APK" release-artifacts/PSK-Video-Player-debug.apk
+
+          if [ -d app/build/reports/tests ]; then
+            cp -R app/build/reports/tests/* ci-reports/tests/ || true
+          fi
+          find app/build/reports -maxdepth 2 -name "lint-results-debug.*" -exec cp {} ci-reports/ \;
+
+      # 17. Clean & Build Release APK + Release AAB
+      - name: Clean & build Release APK + AAB
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          ./gradlew clean assembleRelease bundleRelease --no-daemon
+
+      # 18. Package, verify cryptographic signatures & compute SHA-256 checksums
+      - name: Package & Verify Android Artifacts
+        run: |
+          set -euo pipefail
+
+          RELEASE_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          RELEASE_AAB=$(find app/build/outputs/bundle/release -name "*.aab" | head -n 1)
+          test -s "$RELEASE_APK"
+          test -s "$RELEASE_AAB"
+
+          if [ "${{ steps.keystore.outputs.has_signing }}" = "true" ]; then
+            cp "$RELEASE_APK" release-artifacts/PSK-Video-Player-release.apk
+            cp "$RELEASE_AAB" release-artifacts/PSK-Video-Player-release.aab
+
+            APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+            test -x "$APKSIGNER"
+            "$APKSIGNER" verify --verbose --print-certs release-artifacts/PSK-Video-Player-release.apk
+            jarsigner -verify -verbose -certs release-artifacts/PSK-Video-Player-release.aab
+          else
+            cp "$RELEASE_APK" release-artifacts/PSK-Video-Player-release-unsigned.apk
+            cp "$RELEASE_AAB" release-artifacts/PSK-Video-Player-release-unsigned.aab
+          fi
+
+          (cd release-artifacts && sha256sum PSK-Video-Player-* > SHA256SUMS.txt)
+          cat release-artifacts/SHA256SUMS.txt
+
+      # 19. Cleanup temporary keystore immediately
+      - name: Cleanup temporary keystore
+        if: always()
+        run: rm -f release-keystore.jks /tmp/ValidateKey.java /tmp/ValidateKey*.class
+
+      # 20. Upload Android Build Artifacts (Debug APK, Release APK, Release AAB, SHA256SUMS)
+      - name: Upload Android Artifacts (APK & AAB)
+        uses: actions/upload-artifact@v7
+        with:
+          name: psk-video-player-android-artifacts-${{ env.PSK_VERSION_NAME }}
+          path: release-artifacts/
+          retention-days: 30
+          if-no-files-found: error
+
+      # 21. Upload Kotlin Unit Test & Android Lint Reports
+      - name: Upload Unit Test & Lint Reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: psk-video-player-test-lint-reports-${{ env.PSK_VERSION_NAME }}
+          path: ci-reports/
+          retention-days: 14
+
+      # 22. Write structured Release Summary
+      - name: Write GitHub Step Summary
+        if: always()
+        run: |
+          {
+            echo "## PSK Video Player — CI/CD Build & Release Summary"
+            echo ""
+            echo "| Property | Value |"
+            echo "|---|---|"
+            echo "| **App / Package** | \`PSK Video Player\` (\`com.psk.videoplayer\`) |"
+            echo "| **Version** | \`${PSK_VERSION_NAME:-1.0.0}\` (Build \`#${PSK_BUILD_NUMBER:-${{ github.run_number }}}\`) |"
+            echo "| **Commit** | \`${{ github.sha }}\` |"
+            echo "| **Toolchain** | Node 22 · Bun 1.4.5 · Java 21 · Gradle 8.10.2 · Android SDK 35 |"
+            echo "| **Web PWA Bundle** | \`${PSK_WEB_DIST_SIZE:-dist/}\` (assets + budget verified) |"
+            echo "| **Release Signing** | \`${{ steps.keystore.outputs.has_signing }}\` |"
+            echo ""
+            if [ -f release-artifacts/SHA256SUMS.txt ]; then
+              echo "### Android Artifacts & SHA-256 Checksums"
+              echo '```text'
+              ls -lh release-artifacts/PSK-Video-Player-* || true
+              echo "---"
+              cat release-artifacts/SHA256SUMS.txt
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # 23. Publish GitHub Release on Tag
+      - name: Publish GitHub Release on Tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-artifacts/*
+          generate_release_notes: true
