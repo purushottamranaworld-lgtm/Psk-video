@@ -80,6 +80,7 @@ class Media3PlaybackEngine @Inject constructor(
     private val libraryRepository: LibraryRepository,
     private val hdrInspector: HdrCapabilityInspector,
     private val decoderManager: DecoderManager,
+    private val equalizerEngine: AudioEqualizerEngine,
     private val diagnostics: DiagnosticLogger
 ) : PskPlaybackController {
 
@@ -311,6 +312,10 @@ class Media3PlaybackEngine @Inject constructor(
             _state.update { s ->
                 s.copy(stats = s.stats.copy(droppedFrames = s.stats.droppedFrames + droppedFrames))
             }
+        }
+
+        override fun onAudioSessionIdChanged(eventTime: AnalyticsListener.EventTime, audioSessionId: Int) {
+            equalizerEngine.attachToAudioSession(audioSessionId)
         }
     }
 
@@ -587,6 +592,41 @@ class Media3PlaybackEngine @Inject constructor(
         _state.update { it.copy(isFloatingPlayerVisible = visible) }
     }
 
+    override fun setMirrored(mirrored: Boolean) {
+        _state.update { it.copy(isMirrored = mirrored) }
+    }
+
+    override fun setNightMode(nightMode: Boolean) {
+        _state.update { it.copy(isNightMode = nightMode) }
+    }
+
+    override fun setVrMode(enabled: Boolean) {
+        _state.update { it.copy(isVrMode = enabled) }
+    }
+
+    override fun setVrStereoSplit(stereo: Boolean) {
+        _state.update { it.copy(isVrStereoSplit = stereo) }
+    }
+
+    override fun setAbRepeatMarkers(startMs: Long?, endMs: Long?) {
+        _state.update { it.copy(abRepeatStartMs = startMs, abRepeatEndMs = endMs) }
+    }
+
+    override fun setEqualizer(preset: EqPresetOption, bandsDb: List<Float>, bassBoost: Int, loudnessMb: Int) {
+        equalizerEngine.attachToAudioSession(exoPlayer.audioSessionId)
+        equalizerEngine.setBandGainsDb(bandsDb)
+        equalizerEngine.setBassBoost(bassBoost)
+        equalizerEngine.setLoudnessGainMb(loudnessMb)
+        _state.update {
+            it.copy(
+                eqPreset = preset,
+                eqBandGainsDb = bandsDb,
+                bassBoostStrength = bassBoost,
+                loudnessGainMb = loudnessMb
+            )
+        }
+    }
+
     override fun retryWithFallbackDecoder() {
         val pos = exoPlayer.currentPosition
         activeDecoderMode = DecoderMode.SOFTWARE
@@ -604,6 +644,7 @@ class Media3PlaybackEngine @Inject constructor(
     override fun stopAndDismiss() {
         persistCurrentProgress()
         positionTickerJob?.cancel()
+        equalizerEngine.releaseEffects()
         exoPlayer.stop()
         exoPlayer.clearMediaItems()
         _state.value = PskPlaybackState()
@@ -744,14 +785,20 @@ class Media3PlaybackEngine @Inject constructor(
                 val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
                 val dur = exoPlayer.duration.coerceAtLeast(0L)
                 val buf = exoPlayer.bufferedPosition.coerceAtLeast(0L)
+                val curState = _state.value
+                val abA = curState.abRepeatStartMs
+                val abB = curState.abRepeatEndMs
+                if (abA != null && abB != null && abB > abA && pos >= abB) {
+                    exoPlayer.seekTo(abA)
+                }
                 _state.update {
                     it.copy(positionMs = pos, durationMs = dur, bufferedPositionMs = buf)
                 }
                 tickCount++
-                if (tickCount % 10 == 0) {
+                if (tickCount % 16 == 0) {
                     persistCurrentProgress()
                 }
-                delay(500L)
+                delay(280L)
             }
         }
     }

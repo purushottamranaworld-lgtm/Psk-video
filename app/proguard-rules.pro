@@ -31,9 +31,12 @@
 }
 -dontwarn dagger.hilt.**
 
-# Media3 / ExoPlayer & custom PCM audio processors
+# Media3 / ExoPlayer, OpenGL ES VR renderer, Equalizer & VideoTrimmer
 -keep class androidx.media3.** { *; }
 -keep class com.psk.videoplayer.playback.engine.** { *; }
+-keep class com.psk.videoplayer.core.trimmer.** { *; }
+-keep class * implements android.opengl.GLSurfaceView$Renderer { *; }
+-keep class android.media.audiofx.** { *; }
 -keep class androidx.media3.ui.PlayerView { *; }
 -keep class androidx.mediarouter.** { *; }
 -dontwarn androidx.media3.**

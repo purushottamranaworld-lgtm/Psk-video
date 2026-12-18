@@ -94,7 +94,9 @@ data class PskUserPreferences(
     val playerShowFrameStep: Boolean = true,
     val playerShowLockButton: Boolean = true,
     val playerShowSpeedButton: Boolean = true,
-    val playerShowPipButton: Boolean = true
+    val playerShowPipButton: Boolean = true,
+    val onlineSubtitleQuotaDate: String = "",
+    val onlineSubtitleRemainingCount: Int = 5
 ) {
     companion object {
         val DEFAULT_HOME_SECTIONS = listOf(
@@ -182,6 +184,8 @@ class PskPreferencesRepository @Inject constructor(
         val SHOW_LOCK_BTN = booleanPreferencesKey("show_lock_btn")
         val SHOW_SPEED_BTN = booleanPreferencesKey("show_speed_btn")
         val SHOW_PIP_BTN = booleanPreferencesKey("show_pip_btn")
+        val SUB_QUOTA_DATE = stringPreferencesKey("sub_quota_date")
+        val SUB_QUOTA_REMAINING = intPreferencesKey("sub_quota_remaining")
     }
 
     val preferences: Flow<PskUserPreferences> = context.dataStore.data.map { p ->
@@ -252,7 +256,9 @@ class PskPreferencesRepository @Inject constructor(
             playerShowFrameStep = p[Keys.SHOW_FRAME_STEP] ?: true,
             playerShowLockButton = p[Keys.SHOW_LOCK_BTN] ?: true,
             playerShowSpeedButton = p[Keys.SHOW_SPEED_BTN] ?: true,
-            playerShowPipButton = p[Keys.SHOW_PIP_BTN] ?: true
+            playerShowPipButton = p[Keys.SHOW_PIP_BTN] ?: true,
+            onlineSubtitleQuotaDate = p[Keys.SUB_QUOTA_DATE] ?: "",
+            onlineSubtitleRemainingCount = p[Keys.SUB_QUOTA_REMAINING] ?: 5
         )
     }
 
@@ -355,6 +361,13 @@ class PskPreferencesRepository @Inject constructor(
         it[Keys.DOUBLE_TAP_SEEK_SEC] = 10
         it[Keys.HORIZONTAL_SEEK_SEC] = 10
         it[Keys.LONG_PRESS_SPEED] = 2.0f
+    }
+
+    suspend fun consumeOnlineSubtitleDownload(todayStamp: String) = update {
+        val prevDate = it[Keys.SUB_QUOTA_DATE] ?: ""
+        val current = if (prevDate == todayStamp) (it[Keys.SUB_QUOTA_REMAINING] ?: 5) else 5
+        it[Keys.SUB_QUOTA_DATE] = todayStamp
+        it[Keys.SUB_QUOTA_REMAINING] = (current - 1).coerceAtLeast(0)
     }
 
     private suspend fun update(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {

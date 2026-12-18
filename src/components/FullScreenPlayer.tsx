@@ -17,6 +17,7 @@ import {
   Pause,
   PictureInPicture2,
   Play,
+  MoreVertical,
   Repeat,
   RotateCcw,
   RotateCw,
@@ -63,6 +64,14 @@ import {
   findActiveCues,
   parseSubtitleFile,
 } from '../core/subtitles';
+import {
+  clampVrCamera,
+  createDefaultVrCameraState,
+  type VrCameraState,
+  VrSphereRenderer,
+} from '../core/vrSphereRenderer';
+import {PlayerSubModalsHost, type ActivePlayerModal} from './PlayerModals';
+import {PlayerRightDrawer} from './PlayerRightDrawer';
 import type {
   AspectMode,
   BookmarkItem,
@@ -134,6 +143,16 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
   const [isLocked, setIsLocked] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [studioTab, setStudioTab] = useState<StudioTab>('none');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerView, setDrawerView] = useState<'main' | 'subtitle'>('main');
+  const [activeModal, setActiveModal] = useState<ActivePlayerModal>('none');
+  const [nightMode, setNightMode] = useState(false);
+  const [vrMode, setVrMode] = useState(false);
+  const [vrCamera, setVrCamera] = useState<VrCameraState>(() => createDefaultVrCameraState());
+  const vrCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const vrRendererRef = useRef<VrSphereRenderer | null>(null);
+  const vrCameraRef = useRef<VrCameraState>(vrCamera);
+  vrCameraRef.current = vrCamera;
 
   // Visual / audio transforms
   const [brightness, setBrightness] = useState(1.0);
@@ -400,6 +419,43 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
     dspRef.current.attach(el);
     dspRef.current.applySettings(settings.channelBalance, volumePercent, settings.eqBands);
   }, [resolvedSrc, settings.channelBalance, settings.eqBands, volumePercent]);
+
+  // Real WebGL 360° VR Sphere Render Loop when VR mode is active
+  useEffect(() => {
+    if (!vrMode) {
+      vrRendererRef.current?.dispose();
+      vrRendererRef.current = null;
+      return;
+    }
+    const vrCanvas = vrCanvasRef.current;
+    if (!vrCanvas) return;
+    const renderer = new VrSphereRenderer();
+    if (!renderer.init(vrCanvas)) {
+      return;
+    }
+    vrRendererRef.current = renderer;
+
+    let rafId = 0;
+    const drawVr = () => {
+      const source: TexImageSource | null =
+        resolvedSrc && videoRef.current && videoRef.current.readyState >= 2
+          ? videoRef.current
+          : canvasRef.current;
+      renderer.renderFrame(
+        source,
+        {...vrCameraRef.current, mirrored},
+        vrCanvas.width,
+        vrCanvas.height,
+      );
+      rafId = window.requestAnimationFrame(drawVr);
+    };
+    rafId = window.requestAnimationFrame(drawVr);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      renderer.dispose();
+      vrRendererRef.current = null;
+    };
+  }, [vrMode, resolvedSrc, mirrored]);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -809,6 +865,21 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
       g.longPressTimer = null;
     }
 
+    // In 360° VR Sphere mode, dragging pans the 3D camera orientation
+    if (vrMode) {
+      const stepYaw = (e.clientX - g.lastX) * -0.28;
+      const rect = e.currentTarget.getBoundingClientRect();
+      const pitchDelta = -(dy / Math.max(200, rect.height)) * 2.5;
+      setVrCamera((prev) =>
+        clampVrCamera({
+          ...prev,
+          yawDeg: prev.yawDeg + stepYaw,
+          pitchDeg: prev.pitchDeg + pitchDelta,
+        }),
+      );
+      return;
+    }
+
     const rect = e.currentTarget.getBoundingClientRect();
     if (g.mode === 'none') {
       if (Math.abs(dx) > Math.abs(dy)) {
@@ -957,9 +1028,11 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             autoPlay
             playsInline
             crossOrigin={video.sourceType === 'stream' ? 'anonymous' : undefined}
-            className={`relative z-10 transition-transform duration-150 ${resolveAspectContainerStyle(aspectMode)}`}
+            className={`relative z-10 transition-transform duration-150 ${resolveAspectContainerStyle(aspectMode)} ${
+              vrMode ? 'opacity-0 pointer-events-none' : ''
+            }`}
             style={{
-              filter: buildVideoCssFilter(brightness, hdrMode),
+              filter: buildVideoCssFilter(brightness, hdrMode, nightMode),
               transform: buildVideoTransform(zoomScale, rotationDeg, mirrored, panX, panY),
             }}
             onLoadedMetadata={(e) => {
@@ -1052,11 +1125,33 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             width={1280}
             height={720}
             aria-label={`Interactive cinema canvas for ${video.title}`}
-            className={`relative z-10 transition-transform duration-150 ${resolveAspectContainerStyle(aspectMode)}`}
+            className={`relative z-10 transition-transform duration-150 ${resolveAspectContainerStyle(aspectMode)} ${
+              vrMode ? 'opacity-0 pointer-events-none' : ''
+            }`}
             style={{
-              filter: buildVideoCssFilter(brightness, hdrMode),
+              filter: buildVideoCssFilter(brightness, hdrMode, nightMode),
               transform: buildVideoTransform(zoomScale, rotationDeg, mirrored, panX, panY),
             }}
+          />
+        )}
+
+        {/* Real WebGL 360° VR Sphere Surface */}
+        {vrMode && !playbackError && (
+          <canvas
+            ref={vrCanvasRef}
+            width={1280}
+            height={720}
+            aria-label="360 degree VR sphere viewport"
+            className="absolute inset-0 z-10 h-full w-full object-contain"
+            style={{filter: buildVideoCssFilter(brightness, hdrMode, nightMode)}}
+          />
+        )}
+
+        {/* Night mode warm low-blue-light filter overlay */}
+        {nightMode && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-10 bg-amber-950/20 mix-blend-multiply"
           />
         )}
 
@@ -1218,7 +1313,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
                   aria-label={video.isFavorite ? 'Remove from favourites' : 'Add to favourites'}
                   onClick={() => onToggleFavorite(video)}
                   className={`flex h-9 w-9 items-center justify-center rounded-lg hover:bg-white/15 transition ${
-                    video.isFavorite ? 'text-rose-400' : 'text-white'
+                    video.isFavorite ? 'text-[#22C55E]' : 'text-white'
                   }`}
                 >
                   <Heart className={`h-4 w-4 ${video.isFavorite ? 'fill-current' : ''}`} />
@@ -1227,14 +1322,14 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
                   type="button"
                   aria-label="Repeat queue mode"
                   onClick={() => {
-                    const modes: RepeatMode[] = ['off', 'one', 'all'];
+                    const modes: RepeatMode[] = ['off', 'one', 'all', 'shuffle'];
                     const nextMode = modes[(modes.indexOf(settings.repeatMode) + 1) % modes.length];
                     onUpdateSettings({repeatMode: nextMode});
                     flashHud(`Repeat: ${nextMode.toUpperCase()}`);
                   }}
                   className={`flex h-9 px-2.5 items-center gap-1 rounded-lg text-xs font-medium transition ${
                     settings.repeatMode !== 'off'
-                      ? 'bg-cyan-400/20 text-cyan-300'
+                      ? 'bg-[#22C55E]/20 text-[#22C55E]'
                       : 'text-slate-200 hover:bg-white/15'
                   }`}
                 >
@@ -1287,6 +1382,19 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
                   className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-200 hover:bg-white/15 transition"
                 >
                   <Maximize className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Open player menu drawer"
+                  onClick={() => {
+                    setDrawerView('main');
+                    setDrawerOpen((o) => !o);
+                  }}
+                  className={`flex h-9 w-9 items-center justify-center rounded-lg transition ${
+                    drawerOpen ? 'bg-[#22C55E] text-black' : 'text-white hover:bg-white/15'
+                  }`}
+                >
+                  <MoreVertical className="h-4 w-4" />
                 </button>
               </div>
             </div>
@@ -1374,9 +1482,9 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
                 )}
                 <button
                   type="button"
-                  aria-label={isPlaying ? 'Pause' : 'Play'}
                   onClick={togglePlay}
-                  className="mx-0.5 flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-400 text-slate-950 hover:bg-cyan-300 transition"
+                  aria-label={isPlaying ? 'Pause' : 'Play'}
+                  className="mx-0.5 flex h-10 w-10 items-center justify-center rounded-xl bg-[#22C55E] text-black hover:bg-[#34D399] transition"
                 >
                   {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5 fill-current" />}
                 </button>
@@ -1427,9 +1535,14 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
                 )}
                 <button
                   type="button"
-                  onClick={() => setStudioTab((t) => (t === 'subtitles' ? 'none' : 'subtitles'))}
+                  onClick={() => {
+                    setDrawerView('subtitle');
+                    setDrawerOpen(true);
+                  }}
                   className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium transition ${
-                    studioTab === 'subtitles' ? 'bg-cyan-400 text-slate-950 font-semibold' : 'text-slate-200 hover:bg-white/15'
+                    drawerOpen && drawerView === 'subtitle'
+                      ? 'bg-[#22C55E] text-black font-semibold'
+                      : 'text-slate-200 hover:bg-white/15'
                   }`}
                 >
                   <Subtitles className="h-3.5 w-3.5" /> Subtitles
@@ -1438,7 +1551,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
                   type="button"
                   onClick={() => setStudioTab((t) => (t === 'audio' ? 'none' : 'audio'))}
                   className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium transition ${
-                    studioTab === 'audio' ? 'bg-cyan-400 text-slate-950 font-semibold' : 'text-slate-200 hover:bg-white/15'
+                    studioTab === 'audio' ? 'bg-[#22C55E] text-black font-semibold' : 'text-slate-200 hover:bg-white/15'
                   }`}
                 >
                   <Volume2 className="h-3.5 w-3.5" /> Audio &amp; EQ
@@ -1447,7 +1560,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
                   type="button"
                   onClick={() => setStudioTab((t) => (t === 'video' ? 'none' : 'video'))}
                   className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium transition ${
-                    studioTab === 'video' ? 'bg-cyan-400 text-slate-950 font-semibold' : 'text-slate-200 hover:bg-white/15'
+                    studioTab === 'video' ? 'bg-[#22C55E] text-black font-semibold' : 'text-slate-200 hover:bg-white/15'
                   }`}
                 >
                   <Sliders className="h-3.5 w-3.5" /> Video &amp; HDR
@@ -1456,7 +1569,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
                   type="button"
                   onClick={() => setStudioTab((t) => (t === 'tools' ? 'none' : 'tools'))}
                   className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium transition ${
-                    studioTab === 'tools' ? 'bg-cyan-400 text-slate-950 font-semibold' : 'text-slate-200 hover:bg-white/15'
+                    studioTab === 'tools' ? 'bg-[#22C55E] text-black font-semibold' : 'text-slate-200 hover:bg-white/15'
                   }`}
                 >
                   <FastForward className="h-3.5 w-3.5" /> Tools
@@ -1465,7 +1578,7 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
                   type="button"
                   onClick={() => setStudioTab((t) => (t === 'decoder' ? 'none' : 'decoder'))}
                   className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium transition ${
-                    studioTab === 'decoder' ? 'bg-cyan-400 text-slate-950 font-semibold' : 'text-slate-200 hover:bg-white/15'
+                    studioTab === 'decoder' ? 'bg-[#22C55E] text-black font-semibold' : 'text-slate-200 hover:bg-white/15'
                   }`}
                 >
                   <Cpu className="h-3.5 w-3.5" /> Decoder
@@ -1474,6 +1587,141 @@ export const FullScreenPlayer: React.FC<FullScreenPlayerProps> = ({
             </div>
           </div>
         )}
+
+        {/* Right-Side Frosted Control Drawer & Subtitle Submenu (Screenshots 1-4) */}
+        {!isLocked && (
+          <PlayerRightDrawer
+            open={drawerOpen}
+            view={drawerView}
+            video={video}
+            settings={settings}
+            brightness={brightness}
+            mirrored={mirrored}
+            nightMode={nightMode}
+            vrMode={vrMode}
+            vrStereoSplit={vrCamera.stereoSplit}
+            loopA={loopA}
+            loopB={loopB}
+            positionMs={positionMs}
+            sleepMinutes={sleepMinutes}
+            activeSubtitleId={activeSubtitleId}
+            subtitleSyncMs={subtitleSyncMs}
+            translatedStatus={translatedStatus}
+            onChangeView={setDrawerView}
+            onClose={() => setDrawerOpen(false)}
+            onOpenModal={(modal) => setActiveModal(modal)}
+            onShare={() => {
+              if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+                void navigator.share({title: video.title, text: `Watching ${video.title} in PSK Video Player`}).catch(() => undefined);
+              } else {
+                flashStatus(`Share ready: ${video.fileName}`);
+              }
+            }}
+            onToggleFavorite={() => onToggleFavorite(video)}
+            onToggleVr={() => {
+              setVrMode((v) => {
+                const next = !v;
+                flashHud(next ? 'VR 360° Sphere On' : 'VR Mode Off');
+                return next;
+              });
+            }}
+            onToggleVrStereo={() =>
+              setVrCamera((prev) => ({...prev, stereoSplit: !prev.stereoSplit}))
+            }
+            onAbRepeatAction={() => {
+              if (loopA == null) {
+                setLoopA(positionMs);
+                flashHud(`Loop A: ${formatTimecode(positionMs)}`);
+              } else if (loopB == null) {
+                if (positionMs <= loopA) {
+                  setLoopB(loopA);
+                  setLoopA(positionMs);
+                  flashHud(`Loop A-B: ${formatTimecode(positionMs)}–${formatTimecode(loopA)}`);
+                } else {
+                  setLoopB(positionMs);
+                  flashHud(`Loop B: ${formatTimecode(positionMs)}`);
+                }
+              } else {
+                setLoopA(null);
+                setLoopB(null);
+                flashHud('A-B Loop cleared');
+              }
+            }}
+            onClearAbRepeat={() => {
+              setLoopA(null);
+              setLoopB(null);
+              flashHud('A-B Loop cleared');
+            }}
+            onToggleNightMode={() => {
+              setNightMode((n) => {
+                const next = !n;
+                flashHud(next ? 'Night mode On' : 'Night mode Off');
+                return next;
+              });
+            }}
+            onToggleMirror={() => {
+              setMirrored((m) => {
+                const next = !m;
+                flashHud(next ? 'Mirror mode On' : 'Mirror mode Off');
+                return next;
+              });
+            }}
+            onSetRepeatMode={(mode) => {
+              onUpdateSettings({repeatMode: mode});
+              flashHud(`Loop: ${mode.toUpperCase()}`);
+            }}
+            onSetBrightness={(b) => setBrightness(b)}
+            onSetDecoderPreference={(pref) => {
+              onUpdateSettings({decoderPreference: pref});
+              flashStatus(`${pref.toUpperCase()} Decoder selected`);
+            }}
+            onSelectSubtitle={(id) => setActiveSubtitleId(id)}
+            onSelectSubtitleFile={() => subtitleInputRef.current?.click()}
+            onTranslateSubtitle={() => void translateActiveSubtitles()}
+            onAdjustSubSync={(delta) =>
+              setSubtitleSyncMs((prev) => (delta === 0 ? 0 : prev + delta))
+            }
+            onSetSubFontSize={(px) =>
+              onUpdateSettings({subtitleStyle: {...settings.subtitleStyle, fontSizePx: px}})
+            }
+          />
+        )}
+
+        {/* Centered Modals (Online subtitles Screenshot 7, Equalizer, Cut, Timer, Tutorials, Info, etc.) */}
+        <PlayerSubModalsHost
+          activeModal={activeModal}
+          video={video}
+          settings={settings}
+          bookmarks={bookmarks}
+          positionMs={positionMs}
+          durationMs={durationMs}
+          volumePercent={volumePercent}
+          muted={muted}
+          activeAudioTrackId={activeAudioTrackId}
+          sleepMinutes={sleepMinutes}
+          vrStereoSplit={vrCamera.stereoSplit}
+          vrMode={vrMode}
+          videoRef={videoRef}
+          canvasRef={canvasRef}
+          onClose={() => setActiveModal('none')}
+          onUpdateSettings={onUpdateSettings}
+          onSetVolumePercent={setVolumePercent}
+          onSetMuted={setMuted}
+          onSelectAudioTrack={setActiveAudioTrackId}
+          onSetSleepMinutes={setSleepMinutes}
+          onSeekTo={seekTo}
+          onAddBookmark={onAddBookmark}
+          onDeleteBookmark={onDeleteBookmark}
+          onUpdateMarkers={onUpdateMarkers}
+          onApplySubtitleTrack={(track) => {
+            onAddSubtitleTrack(video.id, track);
+            setActiveSubtitleId(track.id);
+          }}
+          onToggleVrStereo={() =>
+            setVrCamera((prev) => ({...prev, stereoSplit: !prev.stereoSplit}))
+          }
+          onStatus={flashStatus}
+        />
       </div>
 
       {/* Expandable Player Studio Drawer */}

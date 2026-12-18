@@ -1,5 +1,6 @@
 package com.psk.videoplayer.feature.player
 
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -44,14 +46,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.util.UnstableApi
 import com.psk.videoplayer.core.common.Formatters
 import com.psk.videoplayer.core.database.entity.BookmarkEntity
 import com.psk.videoplayer.core.datastore.AspectRatioMode
@@ -61,9 +66,12 @@ import com.psk.videoplayer.core.datastore.OrientationMode
 import com.psk.videoplayer.core.datastore.PskUserPreferences
 import com.psk.videoplayer.feature.casting.CastDeviceItem
 import com.psk.videoplayer.playback.controller.PskPlaybackState
+import com.psk.videoplayer.playback.engine.EqPresetOption
 import java.util.Locale
+import kotlin.math.roundToInt
 
-@OptIn(ExperimentalLayoutApi::class)
+@androidx.annotation.OptIn(UnstableApi::class)
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerStudioModalHost(
     sheetType: PlayerSheetType,
@@ -76,12 +84,34 @@ fun PlayerStudioModalHost(
     onEnterPip: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    if (sheetType == PlayerSheetType.NONE) return
+    if (sheetType == PlayerSheetType.NONE ||
+        sheetType == PlayerSheetType.DRAWER_MAIN ||
+        sheetType == PlayerSheetType.DRAWER_SUBTITLE
+    ) {
+        return
+    }
+
+    if (sheetType == PlayerSheetType.ONLINE_SUBTITLES) {
+        OnlineSubtitlesPlayitDialog(
+            playbackState = playbackState,
+            uiExtras = uiExtras,
+            prefs = prefs,
+            viewModel = viewModel,
+            onDismiss = onDismiss
+        )
+        return
+    }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         when (sheetType) {
             PlayerSheetType.SUBTITLES -> SubtitleStudioSheet(playbackState, uiExtras, prefs, viewModel)
             PlayerSheetType.AUDIO -> AudioStudioSheet(playbackState, viewModel)
+            PlayerSheetType.EQUALIZER -> EqualizerStudioSheet(playbackState, viewModel)
+            PlayerSheetType.CUT_CLIP -> CutClipStudioSheet(playbackState, uiExtras, viewModel)
+            PlayerSheetType.TIMER -> SleepTimerStudioSheet(uiExtras, viewModel)
+            PlayerSheetType.EDIT_PLAYER -> EditPlayerControlsSheet(uiExtras, prefs, viewModel)
+            PlayerSheetType.TUTORIALS -> TutorialsStudioSheet()
+            PlayerSheetType.FEEDBACK -> FeedbackStudioSheet(viewModel)
             PlayerSheetType.SPEED -> SpeedStudioSheet(playbackState, viewModel)
             PlayerSheetType.DISPLAY -> DisplayStudioSheet(playbackState, uiExtras, viewModel, onApplyOrientation)
             PlayerSheetType.HDR_QUALITY -> HdrQualityStudioSheet(playbackState, viewModel)
@@ -100,7 +130,10 @@ fun PlayerStudioModalHost(
                 onOpenSheet = { viewModel.openSheet(it) },
                 onDismiss = onDismiss
             )
-            PlayerSheetType.NONE -> Unit
+            PlayerSheetType.NONE,
+            PlayerSheetType.DRAWER_MAIN,
+            PlayerSheetType.DRAWER_SUBTITLE,
+            PlayerSheetType.ONLINE_SUBTITLES -> Unit
         }
     }
 }
@@ -923,5 +956,334 @@ private fun MoreControlsSheet(
             )
             Spacer(Modifier.height(20.dp))
         }
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EqualizerStudioSheet(
+    state: PskPlaybackState,
+    viewModel: PlayerViewModel
+) {
+    val freqLabels = listOf("60Hz", "230Hz", "910Hz", "3.6kHz", "14kHz")
+    val currentGains = if (state.eqBandGainsDb.size >= 5) state.eqBandGainsDb else listOf(0f, 0f, 0f, 0f, 0f)
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Audio Equalizer & Bass Boost", style = MaterialTheme.typography.titleLarge)
+                TextButton(onClick = {
+                    viewModel.setEqualizer(EqPresetOption.FLAT, EqPresetOption.FLAT.gainsDb, 0, 0)
+                }) { Text("Reset") }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EqPresetOption.entries.forEach { preset ->
+                    FilterChip(
+                        selected = state.eqPreset == preset,
+                        onClick = {
+                            viewModel.setEqualizer(
+                                preset = preset,
+                                bandsDb = preset.gainsDb,
+                                bassBoost = state.bassBoostStrength,
+                                loudnessMb = state.loudnessGainMb
+                            )
+                        },
+                        label = { Text(preset.label) }
+                    )
+                }
+            }
+        }
+        item {
+            HorizontalDivider()
+            freqLabels.forEachIndexed { idx, freq ->
+                val db = currentGains.getOrElse(idx) { 0f }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(freq, modifier = Modifier.width(56.dp), style = MaterialTheme.typography.labelMedium)
+                    Slider(
+                        value = db,
+                        onValueChange = { nextDb ->
+                            val updated = currentGains.toMutableList()
+                            while (updated.size <= idx) updated.add(0f)
+                            updated[idx] = nextDb
+                            viewModel.setEqualizer(
+                                preset = EqPresetOption.CUSTOM,
+                                bandsDb = updated,
+                                bassBoost = state.bassBoostStrength,
+                                loudnessMb = state.loudnessGainMb
+                            )
+                        },
+                        valueRange = -12f..12f,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = String.format(Locale.US, "%+.1fdB", db),
+                        modifier = Modifier.width(62.dp),
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
+        }
+        item {
+            HorizontalDivider()
+            Text("Bass Boost: ${(state.bassBoostStrength / 10)}%")
+            Slider(
+                value = state.bassBoostStrength.toFloat(),
+                onValueChange = { v ->
+                    viewModel.setEqualizer(state.eqPreset, currentGains, v.roundToInt(), state.loudnessGainMb)
+                },
+                valueRange = 0f..1000f
+            )
+            Text("Loudness Enhancer: +${String.format(Locale.US, "%.1f", state.loudnessGainMb / 100f)} dB")
+            Slider(
+                value = state.loudnessGainMb.toFloat(),
+                onValueChange = { v ->
+                    viewModel.setEqualizer(state.eqPreset, currentGains, state.bassBoostStrength, v.roundToInt())
+                },
+                valueRange = 0f..1500f
+            )
+            Spacer(Modifier.height(20.dp))
+        }
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+private fun CutClipStudioSheet(
+    state: PskPlaybackState,
+    extras: PlayerUiExtras,
+    viewModel: PlayerViewModel
+) {
+    val durMs = state.durationMs.coerceAtLeast(1000L)
+    var startFrac by remember(state.currentItem?.mediaId) {
+        mutableFloatStateOf((state.positionMs.toFloat() / durMs.toFloat()).coerceIn(0f, 0.9f))
+    }
+    var endFrac by remember(state.currentItem?.mediaId) {
+        mutableFloatStateOf(((state.positionMs + 15_000L).toFloat() / durMs.toFloat()).coerceIn(0.05f, 1f))
+    }
+    val startMs = (startFrac * durMs).toLong().coerceIn(0L, durMs - 500L)
+    val endMs = (endFrac * durMs).toLong().coerceIn(startMs + 500L, durMs)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("Cut & Export Video Clip", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "Keyframes are remuxed losslessly into Movies/PSK Clips/*.mp4 without re-encoding or quality loss.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text("Start: ${Formatters.formatDuration(startMs)}")
+        Slider(
+            value = startFrac,
+            onValueChange = {
+                startFrac = it.coerceAtMost(endFrac - 0.01f).coerceAtLeast(0f)
+            }
+        )
+        Text("End: ${Formatters.formatDuration(endMs)} (Clip: ${Formatters.formatDuration(endMs - startMs)})")
+        Slider(
+            value = endFrac,
+            onValueChange = {
+                endFrac = it.coerceAtLeast(startFrac + 0.01f).coerceAtMost(1f)
+            }
+        )
+        extras.trimProgress?.let { p ->
+            LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+        }
+        extras.trimStatusMessage?.let { msg ->
+            Text(msg, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(onClick = { viewModel.seekTo(startMs) }) { Text("Preview Start") }
+            Button(
+                onClick = { viewModel.trimCurrentVideoClip(startMs, endMs) },
+                enabled = extras.trimProgress == null || extras.trimProgress >= 1f
+            ) {
+                Text("Export MP4 Clip")
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SleepTimerStudioSheet(
+    extras: PlayerUiExtras,
+    viewModel: PlayerViewModel
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("Sleep Timer", style = MaterialTheme.typography.titleLarge)
+        Text(
+            extras.sleepTimerRemainingMin?.let { "Playback will pause in $it minute(s)." }
+                ?: "Automatically pause playback after the selected duration.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = extras.sleepTimerRemainingMin == null,
+                onClick = { viewModel.setSleepTimerMinutes(null) },
+                label = { Text("Off") }
+            )
+            listOf(10, 15, 30, 45, 60, 90).forEach { mins ->
+                FilterChip(
+                    selected = extras.sleepTimerRemainingMin == mins,
+                    onClick = { viewModel.setSleepTimerMinutes(mins) },
+                    label = { Text("${mins}m") }
+                )
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+    }
+}
+
+@Composable
+private fun EditPlayerControlsSheet(
+    uiExtras: PlayerUiExtras,
+    prefs: PskUserPreferences,
+    viewModel: PlayerViewModel
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text("Edit Player Controls", style = MaterialTheme.typography.titleLarge)
+        ListItem(
+            headlineContent = { Text("Child-Friendly Simplified Lock") },
+            trailingContent = {
+                Switch(checked = uiExtras.childLockSimplified, onCheckedChange = { viewModel.toggleChildLock() })
+            }
+        )
+        ListItem(
+            headlineContent = { Text("Show Lock Button") },
+            trailingContent = {
+                Switch(checked = prefs.playerShowLockButton, onCheckedChange = { viewModel.setPlayerButtonVisibility(lockBtn = it) })
+            }
+        )
+        ListItem(
+            headlineContent = { Text("Show Speed Button") },
+            trailingContent = {
+                Switch(checked = prefs.playerShowSpeedButton, onCheckedChange = { viewModel.setPlayerButtonVisibility(speedBtn = it) })
+            }
+        )
+        ListItem(
+            headlineContent = { Text("Show PiP Button") },
+            trailingContent = {
+                Switch(checked = prefs.playerShowPipButton, onCheckedChange = { viewModel.setPlayerButtonVisibility(pipBtn = it) })
+            }
+        )
+        ListItem(
+            headlineContent = { Text("Show Frame-Step (-1F / +1F)") },
+            trailingContent = {
+                Switch(checked = prefs.playerShowFrameStep, onCheckedChange = { viewModel.setPlayerButtonVisibility(frameStep = it) })
+            }
+        )
+        Spacer(Modifier.height(20.dp))
+    }
+}
+
+@Composable
+private fun TutorialsStudioSheet() {
+    val tips = listOf(
+        "Brightness Gesture" to "Swipe vertically on the left edge of the screen to adjust window brightness.",
+        "Volume Gesture" to "Swipe vertically on the right edge of the screen to adjust media volume.",
+        "Fine Seek Gesture" to "Swipe horizontally anywhere across the video frame to scrub forward or backward with live previews.",
+        "Double-Tap Jump & Hold 2x" to "Double-tap left/right to skip ±10s, or long-press the player to temporarily play at 2.0x speed.",
+        "Pinch Zoom & Mirror" to "Pinch with two fingers to zoom up to 4x, or enable Mirror Mode in the right drawer to flip horizontally.",
+        "360° VR Sphere & Cardboard" to "Tap VR in the drawer to switch into interactive OpenGL ES 360° sphere projection with gyro + touch look and stereo split.",
+        "A-B Loop & Keyframe Cutter" to "Tap AB Repeat to set Start (A) and End (B) loop points, or use Cut to export a lossless MP4 clip."
+    )
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item {
+            Text("Player Gestures & Features Guide", style = MaterialTheme.typography.titleLarge)
+        }
+        items(tips) { (title, desc) ->
+            ListItem(
+                headlineContent = { Text(title) },
+                supportingContent = { Text(desc) }
+            )
+            HorizontalDivider()
+        }
+        item { Spacer(Modifier.height(20.dp)) }
+    }
+}
+
+@Composable
+private fun FeedbackStudioSheet(viewModel: PlayerViewModel) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val report = remember { viewModel.buildDiagnosticReportText() }
+    var copied by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("Offline Diagnostics & Feedback", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "PSK Video Player collects zero telemetry. You can copy or share this local playback snapshot whenever reporting an issue.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        OutlinedTextField(
+            value = report,
+            onValueChange = {},
+            readOnly = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(onClick = {
+                clipboard.setText(AnnotatedString(report))
+                copied = true
+            }) {
+                Icon(Icons.Rounded.ContentCopy, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text(if (copied) "Copied" else "Copy")
+            }
+            Button(onClick = {
+                val share = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "PSK Video Player Diagnostic Snapshot")
+                    putExtra(Intent.EXTRA_TEXT, report)
+                }
+                context.startActivity(Intent.createChooser(share, "Share Diagnostic Snapshot"))
+            }) {
+                Icon(Icons.Rounded.Share, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("Export Snapshot")
+            }
+        }
+        Spacer(Modifier.height(20.dp))
     }
 }

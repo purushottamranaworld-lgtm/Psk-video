@@ -46,6 +46,10 @@ fun PlayerVideoSurface(
     zoomScale: Float,
     panX: Float,
     panY: Float,
+    isMirrored: Boolean,
+    isNightMode: Boolean,
+    isVrMode: Boolean,
+    isVrStereoSplit: Boolean,
     useSurfaceView: Boolean,
     videoFrameRate: Float,
     subtitlesEnabled: Boolean,
@@ -87,39 +91,57 @@ fun PlayerVideoSurface(
             Modifier.fillMaxSize()
         }
 
-        AndroidView(
-            factory = { ctx ->
-                val layoutRes = if (useSurfaceView) {
-                    R.layout.psk_player_surface_view
-                } else {
-                    R.layout.psk_player_texture_view
+        if (isVrMode) {
+            Vr360VideoSurface(
+                player = player,
+                stereoSplit = isVrStereoSplit,
+                isMirrored = isMirrored,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            AndroidView(
+                factory = { ctx ->
+                    val layoutRes = if (useSurfaceView) {
+                        R.layout.psk_player_surface_view
+                    } else {
+                        R.layout.psk_player_texture_view
+                    }
+                    (LayoutInflater.from(ctx).inflate(layoutRes, null) as PlayerView).apply {
+                        this.player = player
+                        this.useController = false
+                        this.subtitleView?.visibility = android.view.View.GONE
+                        this.resizeMode = resizeMode
+                    }
+                },
+                update = { pv ->
+                    if (pv.player !== player) pv.player = player
+                    if (pv.resizeMode != resizeMode) pv.resizeMode = resizeMode
+                    if (useSurfaceView) {
+                        val sv = pv.videoSurfaceView as? SurfaceView
+                        FrameRateController.applyFrameRate(
+                            surface = sv?.holder?.surface,
+                            frameRate = videoFrameRate,
+                            enabled = prefs.frameRateMatching
+                        )
+                    }
+                },
+                modifier = ratioMod.graphicsLayer {
+                    scaleX = if (isMirrored) -zoomScale else zoomScale
+                    scaleY = zoomScale
+                    translationX = panX
+                    translationY = panY
+                    alpha = if (isNightMode) 0.85f else 1f
                 }
-                (LayoutInflater.from(ctx).inflate(layoutRes, null) as PlayerView).apply {
-                    this.player = player
-                    this.useController = false
-                    this.subtitleView?.visibility = android.view.View.GONE
-                    this.resizeMode = resizeMode
-                }
-            },
-            update = { pv ->
-                if (pv.player !== player) pv.player = player
-                if (pv.resizeMode != resizeMode) pv.resizeMode = resizeMode
-                if (useSurfaceView) {
-                    val sv = pv.videoSurfaceView as? SurfaceView
-                    FrameRateController.applyFrameRate(
-                        surface = sv?.holder?.surface,
-                        frameRate = videoFrameRate,
-                        enabled = prefs.frameRateMatching
-                    )
-                }
-            },
-            modifier = ratioMod.graphicsLayer {
-                scaleX = zoomScale
-                scaleY = zoomScale
-                translationX = panX
-                translationY = panY
-            }
-        )
+            )
+        }
+
+        if (isNightMode) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x28FF9800))
+            )
+        }
 
         if (subtitlesEnabled && cues.isNotEmpty()) {
             SubtitleCueOverlay(

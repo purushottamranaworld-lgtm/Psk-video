@@ -1,8 +1,10 @@
 package com.psk.videoplayer.feature.player
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.core.content.FileProvider
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -29,6 +31,7 @@ import com.psk.videoplayer.core.subtitles.OpenSubtitlesClient
 import com.psk.videoplayer.core.subtitles.SubtitleExporterAndTranslator
 import com.psk.videoplayer.core.subtitles.SubtitleMatcher
 import com.psk.videoplayer.core.subtitles.SubtitleSearchOutcome
+import com.psk.videoplayer.core.trimmer.VideoClipTrimmer
 import com.psk.videoplayer.data.repository.LibraryRepository
 import com.psk.videoplayer.feature.casting.CastDeviceItem
 import com.psk.videoplayer.feature.casting.CastManager
@@ -38,6 +41,7 @@ import com.psk.videoplayer.playback.controller.PskPlaybackController
 import com.psk.videoplayer.playback.controller.PskPlaybackState
 import com.psk.videoplayer.playback.controller.TrackOption
 import com.psk.videoplayer.playback.controller.VideoQualityOption
+import com.psk.videoplayer.playback.engine.EqPresetOption
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
@@ -51,13 +55,25 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 
 enum class PlayerSheetType {
     NONE,
+    DRAWER_MAIN,
+    DRAWER_SUBTITLE,
     SUBTITLES,
+    ONLINE_SUBTITLES,
     AUDIO,
+    EQUALIZER,
+    CUT_CLIP,
+    TIMER,
+    EDIT_PLAYER,
+    TUTORIALS,
+    FEEDBACK,
     SPEED,
     DISPLAY,
     HDR_QUALITY,
@@ -81,6 +97,9 @@ data class PlayerUiExtras(
     val seekPreviewBitmap: Bitmap? = null,
     val seekPreviewTimeMs: Long? = null,
     val autoNextCountdownSec: Int? = null,
+    val sleepTimerRemainingMin: Int? = null,
+    val trimProgress: Float? = null,
+    val trimStatusMessage: String? = null,
     val onlineSubtitleResults: List<OnlineSubtitleResult> = emptyList(),
     val onlineSubtitleSearching: Boolean = false,
     val onlineSubtitleStatus: String? = null,
@@ -100,6 +119,7 @@ class PlayerViewModel @Inject constructor(
     private val subtitleTranslator: SubtitleExporterAndTranslator,
     private val decoderManager: DecoderManager,
     private val thumbnailEngine: ThumbnailEngine,
+    private val videoClipTrimmer: VideoClipTrimmer,
     private val castManager: CastManager
 ) : ViewModel() {
 
@@ -117,6 +137,8 @@ class PlayerViewModel @Inject constructor(
     private var autoNextJob: Job? = null
     private var seekPreviewJob: Job? = null
     private var bookmarksJob: Job? = null
+    private var sleepTimerJob: Job? = null
+    private var trimJob: Job? = null
 
     init {
         castManager.startDiscovery()
@@ -136,6 +158,8 @@ class PlayerViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        sleepTimerJob?.cancel()
+        trimJob?.cancel()
         castManager.stopDiscovery()
         super.onCleared()
     }
@@ -266,6 +290,137 @@ class PlayerViewModel @Inject constructor(
         playbackController.setHdrOutputMode(mode)
         viewModelScope.launch { preferencesRepository.setHdrOutputMode(mode) }
     }
+    fun setEndOfVideoAction(action: EndOfVideoAction) {
+        viewModelScope.launch { preferencesRepository.setEndOfVideoAction(action) }
+    }
+    fun toggleMirrorMode() {
+        playbackController.setMirrored(!playbackState.value.isMirrored)
+    }
+    fun toggleNightMode() {
+        playbackController.setNightMode(!playbackState.value.isNightMode)
+    }
+    fun toggleVrMode() {
+        playbackController.setVrMode(!playbackState.value.isVrMode)
+    }
+    fun toggleVrStereoSplit() {
+        playbackController.setVrStereoSplit(!playbackState.value.isVrStereoSplit)
+    }
+    fun onAbRepeatAction() {
+        val state = playbackState.value
+        val pos = state.positionMs
+        val a = state.abRepeatStartMs
+        val b = state.abRepeatEndMs
+        when {
+            a == null -> playbackController.setAbRepeatMarkers(pos, null)
+            b == null -> {
+                if (pos <= a) {
+                    playbackController.setAbRepeatMarkers(pos, a)
+                } else {
+                    playbackController.setAbRepeatMarkers(a, pos)
+                }
+            }
+            else -> playbackController.setAbRepeatMarkers(null, null)
+        }
+    }
+    fun clearAbRepeat() = playbackController.setAbRepeatMarkers(null, null)
+    fun setEqualizer(preset: EqPresetOption, bandsDb: List<Float>, bassBoost: Int, loudnessMb: Int) {
+        playbackController.setEqualizer(preset, bandsDb, bassBoost, loudnessMb)
+    }
+    fun toggleFavorite() {
+        val entity = _uiExtras.value.currentVideoEntity ?: return
+        viewModelScope.launch {
+            libraryRepository.toggleFavourite(entity)
+        }
+    }
+    fun setSleepTimerMinutes(minutes: Int?) {
+        sleepTimerJob?.cancel()
+        if (minutes == null || minutes <= 0) {
+            _uiExtras.update { it.copy(sleepTimerRemainingMin = null) }
+            return
+        }
+        sleepTimerJob = viewModelScope.launch {
+            for (rem in minutes downTo 1) {
+                _uiExtras.update { it.copy(sleepTimerRemainingMin = rem) }
+                delay(60_000L)
+            }
+            _uiExtras.update { it.copy(sleepTimerRemainingMin = null) }
+            playbackController.pause()
+        }
+    }
+    fun trimCurrentVideoClip(startMs: Long, endMs: Long) {
+        val item = playbackState.value.currentItem ?: return
+        trimJob?.cancel()
+        trimJob = viewModelScope.launch {
+            _uiExtras.update { it.copy(trimProgress = 0f, trimStatusMessage = "Trimming clip...") }
+            val result = videoClipTrimmer.trimLocalVideo(
+                sourceUri = Uri.parse(item.uri),
+                title = item.title,
+                startMs = startMs,
+                endMs = endMs,
+                onProgress = { p -> _uiExtras.update { it.copy(trimProgress = p) } }
+            )
+            result.onSuccess { res ->
+                _uiExtras.update {
+                    it.copy(
+                        trimProgress = 1f,
+                        trimStatusMessage = "Saved to Movies/PSK Clips/${res.displayName}"
+                    )
+                }
+            }.onFailure { err ->
+                _uiExtras.update {
+                    it.copy(
+                        trimProgress = null,
+                        trimStatusMessage = err.localizedMessage ?: "Unable to trim this stream/container."
+                    )
+                }
+            }
+        }
+    }
+    fun shareCurrentVideo(activityContext: Context) {
+        val item = playbackState.value.currentItem ?: return
+        val uri = runCatching { Uri.parse(item.uri) }.getOrNull()
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            if (uri != null && uri.scheme == "file" && uri.path != null) {
+                val safeUri = FileProvider.getUriForFile(
+                    activityContext,
+                    "${activityContext.packageName}.fileprovider",
+                    File(uri.path!!)
+                )
+                type = "video/*"
+                putExtra(Intent.EXTRA_STREAM, safeUri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } else if (uri != null && uri.scheme == "content") {
+                type = "video/*"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } else {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, item.uri)
+            }
+            putExtra(Intent.EXTRA_SUBJECT, item.title)
+        }
+        activityContext.startActivity(Intent.createChooser(shareIntent, "Share ${item.title}"))
+    }
+    fun saveOpenSubtitlesApiKey(key: String) {
+        viewModelScope.launch { preferencesRepository.setOpenSubtitlesApiKey(key) }
+    }
+    fun remainingOnlineSubtitleDownloads(): Int {
+        val prefs = preferences.value
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        return if (prefs.onlineSubtitleQuotaDate == today) prefs.onlineSubtitleRemainingCount else 5
+    }
+    fun buildDiagnosticReportText(): String {
+        val st = playbackState.value
+        val item = st.currentItem
+        return buildString {
+            appendLine("PSK Video Player — Offline Diagnostic Snapshot")
+            appendLine("Title: ${item?.title ?: "Unknown"}")
+            appendLine("URI: ${item?.uri ?: "None"}")
+            appendLine("Codec: ${st.stats.videoCodec ?: "Unknown"} | ${st.stats.width}x${st.stats.height} @ ${st.stats.frameRate}fps")
+            appendLine("Decoder: ${st.stats.decoderName ?: "Pending"} (${st.decoderMode.name})")
+            appendLine("Dropped frames: ${st.stats.droppedFrames}")
+        }
+    }
 
     fun updateSubtitleFontSize(sizeSp: Float) = viewModelScope.launch { preferencesRepository.setSubtitleFontSize(sizeSp) }
     fun updateSubtitleMargin(dp: Int) = viewModelScope.launch { preferencesRepository.setSubtitleMarginDp(dp) }
@@ -383,6 +538,8 @@ class PlayerViewModel @Inject constructor(
                 .onSuccess { file ->
                     val uri = Uri.fromFile(file).toString()
                     val mime = mimeTypeForSubtitleFormat(result.format)
+                    val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                    preferencesRepository.consumeOnlineSubtitleDownload(today)
                     libraryRepository.addExternalSubtitle(
                         mediaId = current.mediaId,
                         uri = uri,

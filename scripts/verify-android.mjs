@@ -227,6 +227,36 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
     }
   }
 
+  // 4b. Android strings.xml StringFormatInvalid preflight check
+  const resValuesDirs = fs.existsSync(path.join(rootDir, 'app/src/main/res'))
+    ? walkFiles(path.join(rootDir, 'app/src/main/res'), (f) => path.basename(f) === 'strings.xml')
+    : [];
+  const validFormatSpec = /^%(%|n|([0-9]+\$)?[-#+ 0,(]*([0-9]+)?(\.[0-9]+)?[bBhHsScCdoxXeEfgGaAtT])/;
+  for (const strFile of resValuesDirs) {
+    const xml = fs.readFileSync(strFile, 'utf8');
+    for (const match of xml.matchAll(/<string\b([^>]*)>([\s\S]*?)<\/string>/g)) {
+      const attrs = match[1];
+      const text = match[2];
+      if (/formatted\s*=\s*["']false["']/.test(attrs)) continue;
+      const nameMatch = attrs.match(/name\s*=\s*["']([^"']+)["']/);
+      const strName = nameMatch ? nameMatch[1] : 'unknown';
+      let idx = 0;
+      while (idx < text.length) {
+        const pctIdx = text.indexOf('%', idx);
+        if (pctIdx === -1) break;
+        const slice = text.slice(pctIdx);
+        const specMatch = slice.match(validFormatSpec);
+        if (!specMatch) {
+          failures.push(
+            `${rel(strFile)}: string '${strName}' contains unescaped '%' without formatted="false" (triggers Android Lint StringFormatInvalid)`,
+          );
+          break;
+        }
+        idx = pctIdx + specMatch[0].length;
+      }
+    }
+  }
+
   // 5. AndroidManifest.xml resource reference verification
   const manifestPath = path.join(rootDir, 'app/src/main/AndroidManifest.xml');
   const resDir = path.join(rootDir, 'app/src/main/res');

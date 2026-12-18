@@ -33,18 +33,20 @@ export function clampEqBands(bands: [number, number, number, number, number]): [
   ];
 }
 
-export function buildVideoCssFilter(brightness: number, hdrMode: HdrMode): string {
-  const b = clampNumber(brightness, 0.25, 1.6);
+export function buildVideoCssFilter(brightness: number, hdrMode: HdrMode, nightMode = false): string {
+  const effectiveBrightness = nightMode ? clampNumber(brightness * 0.82, 0.2, 1.35) : clampNumber(brightness, 0.25, 1.6);
+  const bStr = effectiveBrightness.toFixed(2);
+  const nightSuffix = nightMode ? ' sepia(0.28) hue-rotate(-8deg)' : '';
   switch (hdrMode) {
     case 'sdrToneMap':
-      return `brightness(${b.toFixed(2)}) contrast(1.06) saturate(0.95)`;
+      return `brightness(${bStr}) contrast(1.06) saturate(0.95)${nightSuffix}`;
     case 'vividCinema':
-      return `brightness(${b.toFixed(2)}) contrast(1.12) saturate(1.18)`;
+      return `brightness(${bStr}) contrast(1.12) saturate(1.18)${nightSuffix}`;
     case 'filmmaker':
-      return `brightness(${b.toFixed(2)}) contrast(1.02) saturate(0.98)`;
+      return `brightness(${bStr}) contrast(1.02) saturate(0.98)${nightSuffix}`;
     case 'auto':
     default:
-      return `brightness(${b.toFixed(2)})`;
+      return `brightness(${bStr})${nightSuffix}`;
   }
 }
 

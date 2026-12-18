@@ -34,7 +34,7 @@ export type HdrMode = 'auto' | 'sdrToneMap' | 'vividCinema' | 'filmmaker';
 
 export type EqPreset = 'flat' | 'cinema' | 'bassBoost' | 'vocal' | 'night' | 'custom';
 
-export type RepeatMode = 'off' | 'one' | 'all';
+export type RepeatMode = 'off' | 'one' | 'all' | 'shuffle';
 
 export type ThemeMode = 'amoled' | 'dark' | 'light';
 

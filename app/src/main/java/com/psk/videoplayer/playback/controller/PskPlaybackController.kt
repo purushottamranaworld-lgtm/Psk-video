@@ -8,6 +8,7 @@ import com.psk.videoplayer.core.datastore.AspectRatioMode
 import com.psk.videoplayer.core.datastore.DecoderMode
 import com.psk.videoplayer.core.datastore.HdrOutputMode
 import com.psk.videoplayer.core.hdr.HdrPlaybackAssessment
+import com.psk.videoplayer.playback.engine.EqPresetOption
 import kotlinx.coroutines.flow.StateFlow
 
 data class PlaybackMediaItem(
@@ -107,7 +108,17 @@ data class PskPlaybackState(
     val stats: VideoTechnicalStats = VideoTechnicalStats(),
     val error: PskErrorInfo? = null,
     val isMiniPlayerVisible: Boolean = false,
-    val isFloatingPlayerVisible: Boolean = false
+    val isFloatingPlayerVisible: Boolean = false,
+    val isMirrored: Boolean = false,
+    val isNightMode: Boolean = false,
+    val isVrMode: Boolean = false,
+    val isVrStereoSplit: Boolean = false,
+    val abRepeatStartMs: Long? = null,
+    val abRepeatEndMs: Long? = null,
+    val eqPreset: EqPresetOption = EqPresetOption.FLAT,
+    val eqBandGainsDb: List<Float> = listOf(0f, 0f, 0f, 0f, 0f),
+    val bassBoostStrength: Int = 0,
+    val loudnessGainMb: Int = 0
 )
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -142,6 +153,12 @@ interface PskPlaybackController {
     fun setSurfaceTypeLabel(surfaceType: String)
     fun setMiniPlayerVisible(visible: Boolean)
     fun setFloatingPlayerVisible(visible: Boolean)
+    fun setMirrored(mirrored: Boolean)
+    fun setNightMode(nightMode: Boolean)
+    fun setVrMode(enabled: Boolean)
+    fun setVrStereoSplit(stereo: Boolean)
+    fun setAbRepeatMarkers(startMs: Long?, endMs: Long?)
+    fun setEqualizer(preset: EqPresetOption, bandsDb: List<Float>, bassBoost: Int, loudnessMb: Int)
     fun retryWithFallbackDecoder()
     fun clearError()
     fun stopAndDismiss()

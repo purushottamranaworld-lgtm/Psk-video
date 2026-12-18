@@ -114,6 +114,11 @@ export function resolveNextQueueVideo(
   const idx = queue.findIndex((v) => v.id === currentId);
   if (idx === -1) return queue[0] ?? null;
   if (repeatMode === 'one') return queue[idx];
+  if (repeatMode === 'shuffle') {
+    if (queue.length === 1) return queue[0];
+    const candidates = queue.filter((v) => v.id !== currentId);
+    return candidates[Math.floor(Math.random() * candidates.length)] ?? queue[0];
+  }
   if (idx + 1 < queue.length) return queue[idx + 1];
   if (repeatMode === 'all') return queue[0];
   return null;

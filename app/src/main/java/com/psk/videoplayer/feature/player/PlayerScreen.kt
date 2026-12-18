@@ -133,6 +133,10 @@ fun PlayerScreen(
             zoomScale = playbackState.zoomScale,
             panX = playbackState.panX,
             panY = playbackState.panY,
+            isMirrored = playbackState.isMirrored,
+            isNightMode = playbackState.isNightMode,
+            isVrMode = playbackState.isVrMode,
+            isVrStereoSplit = playbackState.isVrStereoSplit,
             useSurfaceView = prefs.useSurfaceView,
             videoFrameRate = playbackState.stats.frameRate,
             subtitlesEnabled = playbackState.subtitlesEnabled,
@@ -149,7 +153,7 @@ fun PlayerScreen(
                     onTogglePlayPause = { viewModel.togglePlayPause() },
                     onUnlock = { viewModel.setLocked(false) }
                 )
-            } else {
+            } else if (!playbackState.isVrMode) {
                 PlayerGestureLayer(
                     prefs = prefs,
                     isLocked = uiExtras.isLocked,
@@ -251,14 +255,70 @@ fun PlayerScreen(
                                 Icon(Icons.Rounded.PictureInPictureAlt, contentDescription = stringResource(R.string.cd_pip), tint = Color.White)
                             }
                         }
-                        IconButton(onClick = { viewModel.openSheet(PlayerSheetType.SUBTITLES) }) {
+                        IconButton(onClick = { viewModel.openSheet(PlayerSheetType.DRAWER_SUBTITLE) }) {
                             Icon(Icons.Rounded.Subtitles, contentDescription = stringResource(R.string.cd_subtitles), tint = Color.White)
                         }
                         IconButton(onClick = { viewModel.openSheet(PlayerSheetType.AUDIO) }) {
                             Icon(Icons.Rounded.Audiotrack, contentDescription = stringResource(R.string.cd_audio_tracks), tint = Color.White)
                         }
-                        IconButton(onClick = { viewModel.openSheet(PlayerSheetType.MORE) }) {
+                        IconButton(onClick = { viewModel.openSheet(PlayerSheetType.DRAWER_MAIN) }) {
                             Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.cd_more), tint = Color.White)
+                        }
+                    }
+
+                    // Active VR 360 & A-B Repeat status pills
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .statusBarsPadding()
+                            .padding(top = 64.dp, start = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (playbackState.isVrMode) {
+                            Surface(
+                                color = Color.Black.copy(alpha = 0.72f),
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("360° VR", color = Color(0xFF22C55E), style = MaterialTheme.typography.labelMedium)
+                                    Text(
+                                        text = if (playbackState.isVrStereoSplit) "Stereo Split ON" else "Mono View",
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        modifier = Modifier.clickable { viewModel.toggleVrStereoSplit() }
+                                    )
+                                    Text(
+                                        text = "Exit VR",
+                                        color = Color(0xFFF87171),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        modifier = Modifier.clickable { viewModel.toggleVrMode() }
+                                    )
+                                }
+                            }
+                        }
+                        playbackState.abRepeatStartMs?.let { aMs ->
+                            val bMs = playbackState.abRepeatEndMs
+                            val label = if (bMs != null) {
+                                "A-B Loop: ${Formatters.formatDuration(aMs)} - ${Formatters.formatDuration(bMs)}"
+                            } else {
+                                "Point A: ${Formatters.formatDuration(aMs)} (Tap B in drawer)"
+                            }
+                            Surface(
+                                color = Color(0xCC161719),
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier.clickable { viewModel.clearAbRepeat() }
+                            ) {
+                                Text(
+                                    text = "$label  ×",
+                                    color = Color(0xFF22C55E),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
                         }
                     }
 
@@ -280,7 +340,7 @@ fun PlayerScreen(
                             onClick = { viewModel.togglePlayPause() },
                             modifier = Modifier
                                 .size(68.dp)
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.9f), CircleShape)
+                                .background(Color(0xFF22C55E).copy(alpha = 0.92f), CircleShape)
                         ) {
                             Icon(
                                 imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
@@ -520,6 +580,40 @@ fun PlayerScreen(
                     }
                 }
             }
+
+            // Floating toggle chip when VR mode hides standard gesture layer controls
+            if (playbackState.isVrMode && !controlsVisible && uiExtras.activeSheet == PlayerSheetType.NONE) {
+                Surface(
+                    color = Color.Black.copy(alpha = 0.65f),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(16.dp)
+                        .clickable { controlsVisible = true }
+                ) {
+                    Text(
+                        text = "VR Controls",
+                        color = Color(0xFF22C55E),
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
+                }
+            }
+
+            PlayerPlayitDrawerHost(
+                sheetType = uiExtras.activeSheet,
+                playbackState = playbackState,
+                uiExtras = uiExtras,
+                prefs = prefs,
+                currentWindowBrightness = lastBrightness,
+                onSetWindowBrightness = { target ->
+                    lastBrightness = onSetWindowBrightness(target)
+                    lastBrightness
+                },
+                viewModel = viewModel,
+                onDismiss = { viewModel.closeSheet() }
+            )
 
             PlayerStudioModalHost(
                 sheetType = uiExtras.activeSheet,

@@ -13,7 +13,7 @@
     <string name="onboarding_welcome_title">Welcome to PSK Video Player</string>
     <string name="onboarding_welcome_subtitle">Every frame. Every moment. Your control.</string>
     <string name="onboarding_get_started">Get Started</string>
-    <string name="onboarding_privacy_note">100% free, offline-first, no ads, no tracking, no mandatory account.</string>
+    <string name="onboarding_privacy_note" formatted="false">100% free, offline-first, no ads, no tracking, no mandatory account.</string>
     <string name="onboarding_access_title">Video Library Access</string>
     <string name="onboarding_access_desc">PSK needs permission to discover local videos stored on your device. Partial access and manual folder selection are both supported.</string>
     <string name="onboarding_grant_access">Grant Video Access</string>
