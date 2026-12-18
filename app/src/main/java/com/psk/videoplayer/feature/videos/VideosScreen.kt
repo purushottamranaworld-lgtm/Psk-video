@@ -23,7 +23,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
@@ -33,9 +35,7 @@ import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.ViewList
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -166,7 +166,7 @@ fun VideosScreen(
                         Icon(Icons.Rounded.DoneAll, contentDescription = "Mark watched")
                     }
                     IconButton(onClick = { showAddToPlaylistDialog = true }) {
-                        Icon(Icons.Rounded.PlaylistAdd, contentDescription = "Add to playlist")
+                        Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = "Add to playlist")
                     }
                     IconButton(onClick = {
                         val first = displayedVideos.firstOrNull { it.mediaId in selectedIds }
@@ -199,7 +199,7 @@ fun VideosScreen(
                         viewModel.setViewMode(nextMode)
                     }) {
                         Icon(
-                            imageVector = if (prefs.viewMode == LibraryViewMode.GRID) Icons.Rounded.ViewList else Icons.Rounded.GridView,
+                            imageVector = if (prefs.viewMode == LibraryViewMode.GRID) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
                             contentDescription = "Switch view mode"
                         )
                     }

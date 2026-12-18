@@ -313,5 +313,20 @@ describe('Suite 140: Android Lint resource & CI diagnostic readiness', () => {
   });
 });
 
+describe('Suite 141: Kotlin unit test dependencies & Compose AutoMirrored icon hygiene', () => {
+  it('uses Robolectric RuntimeEnvironment instead of missing androidx.test.core.app.ApplicationProvider', () => {
+    const testSrc = fs.readFileSync(
+      path.resolve(
+        process.cwd(),
+        'app/src/test/java/com/psk/videoplayer/BackupSerializationAndHdrTest.kt',
+      ),
+      'utf8',
+    );
+    expect(testSrc).not.toContain('androidx.test.core.app.ApplicationProvider');
+    expect(testSrc).toContain('RuntimeEnvironment.getApplication()');
+  });
+});
+
+
 
 

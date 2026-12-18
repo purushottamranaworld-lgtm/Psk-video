@@ -3,7 +3,6 @@ package com.psk.videoplayer
 import android.content.Context
 import androidx.media3.common.C
 import androidx.media3.common.ColorInfo
-import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.psk.videoplayer.core.hdr.ContentHdrFormat
 import com.psk.videoplayer.core.hdr.HdrCapabilityInspector
@@ -16,6 +15,7 @@ import kotlinx.serialization.json.Json
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class BackupSerializationAndHdrTest {
@@ -50,7 +50,7 @@ class BackupSerializationAndHdrTest {
 
     @Test
     fun hdrInspector_identifiesDolbyVisionHdr10AndHlg() {
-        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val ctx: Context = RuntimeEnvironment.getApplication()
         val inspector = HdrCapabilityInspector(ctx)
 
         assertThat(inspector.detectContentFormat(null, "video/dolby-vision", "dvhe.08.06"))
