@@ -25,6 +25,14 @@
     *** Companion;
 }
 
-# OkHttp
+# OkHttp & optional TLS/logging providers
 -dontwarn okhttp3.**
 -dontwarn okio.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+-dontwarn org.slf4j.**
+-dontwarn javax.annotation.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn org.codehaus.mojo.animal_sniffer.**
+

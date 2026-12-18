@@ -338,7 +338,8 @@ class LibraryRepository @Inject constructor(
             filter: VideoFilterOptions
         ): List<VideoEntity> {
             val filtered = videos.filter { v ->
-                (filter.minHeight == null || maxOf(v.width, v.height) >= filter.minHeight) &&
+                val resolutionTier = if (v.width > 0 && v.height > 0) minOf(v.width, v.height) else maxOf(v.width, v.height)
+                (filter.minHeight == null || resolutionTier >= filter.minHeight) &&
                     (filter.format == null || v.container.equals(filter.format, ignoreCase = true)) &&
                     (filter.folderId == null || v.folderId == filter.folderId) &&
                     (filter.watchedOnly == null || v.isWatched == filter.watchedOnly) &&

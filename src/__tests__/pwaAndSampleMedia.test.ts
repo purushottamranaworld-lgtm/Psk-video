@@ -327,6 +327,26 @@ describe('Suite 141: Kotlin unit test dependencies & Compose AutoMirrored icon h
   });
 });
 
+describe('Suite 142: LibraryRepository filter tier, Manifest intent-filters & R8 release rules', () => {
+  it('computes resolutionTier via minOf(width, height) and declares MEDIA_PLAY_FROM_SEARCH + R8 dontwarn rules', () => {
+    const root = process.cwd();
+    const repo = fs.readFileSync(
+      path.join(root, 'app/src/main/java/com/psk/videoplayer/data/repository/LibraryRepository.kt'),
+      'utf8',
+    );
+    expect(repo).toContain('minOf(v.width, v.height)');
+
+    const manifest = fs.readFileSync(path.join(root, 'app/src/main/AndroidManifest.xml'), 'utf8');
+    expect(manifest).toContain('android.media.action.MEDIA_PLAY_FROM_SEARCH');
+    expect(manifest).toContain('AppLinkUrlError');
+
+    const proguard = fs.readFileSync(path.join(root, 'app/proguard-rules.pro'), 'utf8');
+    expect(proguard).toContain('-dontwarn org.conscrypt.**');
+    expect(proguard).toContain('-dontwarn com.google.errorprone.annotations.**');
+  });
+});
+
+
 
 
 
