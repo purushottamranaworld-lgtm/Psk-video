@@ -68,7 +68,7 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      # 6. Verify SDK Manager, accept licenses safely, inspect stable catalog & install verified API 37 platform
+      # 6. Verify SDK Manager, accept licenses safely, inspect stable catalog & install exact API 37.1 platform
       - name: Install Android SDK components (sdkmanager)
         run: |
           set -Eeuo pipefail
@@ -88,6 +88,8 @@ jobs:
             echo "${SDK_ROOT}/platform-tools" >> "$GITHUB_PATH"
           fi
 
+          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset}"
           echo "=== Java Runtime ==="
           java -version
 
@@ -119,67 +121,99 @@ jobs:
 
           accept_licenses
 
-          REQUIRED_API="$(grep -E '^[[:space:]]*compileSdk[[:space:]]*=' app/build.gradle.kts | head -n 1 | grep -oE '[0-9]+')"
+          read_compile_sdk() {
+            node -e '
+              const fs = require("fs");
+              const src = fs.readFileSync("app/build.gradle.kts", "utf8");
+              const block = src.match(/compileSdk\s*\{\s*version\s*=\s*release\(\s*(\d+)\s*\)(?:\s*\{\s*minorApiLevel\s*=\s*(\d+)\s*\})?\s*\}/);
+              if (block) {
+                console.log(block[2] !== undefined ? `${block[1]}.${block[2]}` : `${block[1]}`);
+                process.exit(0);
+              }
+              const flat = src.match(/^\s*compileSdk\s*=\s*(\d+)/m);
+              if (flat) {
+                console.log(flat[1]);
+                process.exit(0);
+              }
+              process.exit(1);
+            '
+          }
+
+          REQUIRED_API="$(read_compile_sdk || true)"
           if [ -z "$REQUIRED_API" ]; then
-            echo "::error::Could not determine compileSdk from app/build.gradle.kts."
+            echo "::error::Could not determine compileSdk (including minorApiLevel) from app/build.gradle.kts."
             exit 1
           fi
+          REQUIRED_PLATFORM_PKG="platforms;android-${REQUIRED_API}"
+          echo "Required Android SDK platform from app/build.gradle.kts: ${REQUIRED_PLATFORM_PKG}"
 
           PKG_LIST="${RUNNER_TEMP}/android-sdk-packages.txt"
           echo "Enumerating stable Android SDK packages (channel 0)..."
           "$SDKMANAGER" --list --channel=0 | tee "$PKG_LIST"
 
+          has_pkg() {
+            local pkg="$1"
+            awk -F'|' -v target="$pkg" '
+              {
+                id = $1
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "", id)
+                if (id == target) { found = 1; exit 0 }
+              }
+              END { exit(found ? 0 : 1) }
+            ' "$PKG_LIST"
+          }
+
           PLATFORM_PKG=""
-          for candidate in "platforms;android-${REQUIRED_API}" "platforms;android-${REQUIRED_API}.0"; do
-            if grep -qE "(^|[[:space:]])${candidate}([[:space:]]|\|)" "$PKG_LIST"; then
-              PLATFORM_PKG="$candidate"
-              break
-            fi
-          done
+          if has_pkg "${REQUIRED_PLATFORM_PKG}"; then
+            PLATFORM_PKG="${REQUIRED_PLATFORM_PKG}"
+          fi
 
           if [ -z "$PLATFORM_PKG" ]; then
-            echo "Stable platform for API ${REQUIRED_API} not found on first check; refreshing cmdline-tools;latest metadata..."
-            if grep -qE "(^|[[:space:]])cmdline-tools;latest([[:space:]]|\|)" "$PKG_LIST"; then
+            echo "Exact stable platform ${REQUIRED_PLATFORM_PKG} not found on first check; refreshing cmdline-tools;latest metadata..."
+            if has_pkg "cmdline-tools;latest"; then
               "$SDKMANAGER" "cmdline-tools;latest"
               if [ -x "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" ]; then
                 SDKMANAGER="${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
               fi
               accept_licenses
               "$SDKMANAGER" --list --channel=0 | tee "$PKG_LIST"
-              for candidate in "platforms;android-${REQUIRED_API}" "platforms;android-${REQUIRED_API}.0"; do
-                if grep -qE "(^|[[:space:]])${candidate}([[:space:]]|\|)" "$PKG_LIST"; then
-                  PLATFORM_PKG="$candidate"
-                  break
-                fi
-              done
+              if has_pkg "${REQUIRED_PLATFORM_PKG}"; then
+                PLATFORM_PKG="${REQUIRED_PLATFORM_PKG}"
+              fi
             fi
           fi
 
           if [ -z "$PLATFORM_PKG" ]; then
-            echo "::error::Android SDK API ${REQUIRED_API} is not available in the stable package listing (channel 0). Refusing to silently downgrade compileSdk/targetSdk."
-            echo "Available Android platform packages:"
+            echo "::error::Exact Android SDK platform '${REQUIRED_PLATFORM_PKG}' is not available in the stable package listing (channel 0). Refusing to silently fall back to android-37/android-37.0 or downgrade compileSdk/targetSdk."
+            echo "Available stable Android platform packages:"
             grep -E "platforms;android-[0-9]+" "$PKG_LIST" || true
             exit 1
           fi
 
           INSTALL_PKGS=("platform-tools" "${PLATFORM_PKG}")
-          # Install AGP 9.5.x recommended stable build-tools (36.0.0) only if exposed in channel 0; otherwise let Gradle/AGP resolve it.
-          if grep -qE "(^|[[:space:]])build-tools;36\.0\.0([[:space:]]|\|)" "$PKG_LIST"; then
+          # AGP 9.5.x default Build Tools version is 36.0.0; install explicitly if listed in channel 0.
+          BUILD_TOOLS_SELECTED="agp-default"
+          if has_pkg "build-tools;36.0.0"; then
             INSTALL_PKGS+=("build-tools;36.0.0")
-          elif grep -qE "(^|[[:space:]])build-tools;${REQUIRED_API}\.0\.0([[:space:]]|\|)" "$PKG_LIST"; then
-            INSTALL_PKGS+=("build-tools;${REQUIRED_API}.0.0")
+            BUILD_TOOLS_SELECTED="36.0.0"
           else
-            echo "Note: Letting Gradle/AGP select its required Build Tools revision."
+            echo "Note: build-tools;36.0.0 not listed in channel 0; letting Gradle/AGP resolve its required Build Tools revision."
           fi
 
-          echo "Installing verified stable SDK packages: ${INSTALL_PKGS[*]}"
+          echo "Installing required Android SDK packages: ${INSTALL_PKGS[*]}"
           "$SDKMANAGER" "${INSTALL_PKGS[@]}"
           accept_licenses
 
           PLATFORM_DIR_NAME="${PLATFORM_PKG#platforms;}"
           test -d "${SDK_ROOT}/platforms/${PLATFORM_DIR_NAME}"
           test -f "${SDK_ROOT}/platforms/${PLATFORM_DIR_NAME}/android.jar"
+          echo "Installed platform directory:"
+          ls -la "${SDK_ROOT}/platforms/${PLATFORM_DIR_NAME}"
+          echo "All installed platform directories:"
+          ls -1 "${SDK_ROOT}/platforms"
           echo "PSK_INSTALLED_PLATFORM=${PLATFORM_DIR_NAME}" >> "$GITHUB_ENV"
+          echo "PSK_REQUIRED_COMPILE_SDK=${REQUIRED_API}" >> "$GITHUB_ENV"
+          echo "PSK_BUILD_TOOLS=${BUILD_TOOLS_SELECTED}" >> "$GITHUB_ENV"
           echo "Verified Android platform JAR: ${SDK_ROOT}/platforms/${PLATFORM_DIR_NAME}/android.jar"
 
       # 7. Setup Gradle 9.6.0 & ensure wrapper jar is available (Node 24 native)
@@ -195,23 +229,35 @@ jobs:
 
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           echo "=== Pre-Flight Environment Summary ==="
+          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset}"
           java -version
-          echo "ANDROID_SDK_ROOT / ANDROID_HOME: ${SDK_ROOT}"
           echo "Installed platforms:"
           ls -1 "${SDK_ROOT}/platforms"
           echo "Installed build-tools:"
           ls -1 "${SDK_ROOT}/build-tools"
 
-          COMPILE_SDK=$(grep -E '^[[:space:]]*compileSdk[[:space:]]*=' app/build.gradle.kts | head -n 1 | grep -oE '[0-9]+')
+          COMPILE_SDK=$(node -e '
+            const fs = require("fs");
+            const src = fs.readFileSync("app/build.gradle.kts", "utf8");
+            const block = src.match(/compileSdk\s*\{\s*version\s*=\s*release\(\s*(\d+)\s*\)(?:\s*\{\s*minorApiLevel\s*=\s*(\d+)\s*\})?\s*\}/);
+            if (block) { console.log(block[2] !== undefined ? `${block[1]}.${block[2]}` : `${block[1]}`); process.exit(0); }
+            const flat = src.match(/^\s*compileSdk\s*=\s*(\d+)/m);
+            if (flat) { console.log(flat[1]); process.exit(0); }
+            process.exit(1);
+          ')
           TARGET_SDK=$(grep -E '^[[:space:]]*targetSdk[[:space:]]*=' app/build.gradle.kts | head -n 1 | grep -oE '[0-9]+')
+          MIN_SDK=$(grep -E '^[[:space:]]*minSdk[[:space:]]*=' app/build.gradle.kts | head -n 1 | grep -oE '[0-9]+')
           AGP_VER=$(grep -E '^agp[[:space:]]*=' gradle/libs.versions.toml | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
           GRADLE_WRAPPER_VER=$(grep -E '^distributionUrl=' gradle/wrapper/gradle-wrapper.properties | sed -E 's/.*gradle-([0-9.]+)-.*/\1/')
 
-          echo "Required compileSdk: ${COMPILE_SDK} | targetSdk: ${TARGET_SDK}"
+          echo "Required compileSdk: ${COMPILE_SDK} | targetSdk: ${TARGET_SDK} | minSdk: ${MIN_SDK}"
           echo "Configured AGP version: ${AGP_VER}"
           echo "Configured Gradle wrapper version: ${GRADLE_WRAPPER_VER}"
 
-          test -f "${SDK_ROOT}/platforms/android-${COMPILE_SDK}/android.jar" || test -f "${SDK_ROOT}/platforms/android-${COMPILE_SDK}.0/android.jar"
+          test -f "${SDK_ROOT}/platforms/android-${COMPILE_SDK}/android.jar"
+          echo "PSK_TARGET_SDK=${TARGET_SDK}" >> "$GITHUB_ENV"
+          echo "PSK_MIN_SDK=${MIN_SDK}" >> "$GITHUB_ENV"
 
           # Validate AGP/Gradle version matrix before invoking Gradle
           case "${AGP_VER}" in
@@ -395,18 +441,26 @@ jobs:
           echo "ANDROID_KEYSTORE_PATH=release-keystore.jks" >> "$GITHUB_ENV"
           echo "has_signing=true" >> "$GITHUB_OUTPUT"
 
-      # 15. Run isolated Kotlin unit tests, androidTest compilation check & Android Lint
-      - name: Run Kotlin unit tests, androidTest compile & Android Lint
+      # 15. Verify resolved compileSdk 37.1, AAR metadata, Kotlin unit tests, androidTest compile & Android Lint
+      - name: Verify compileSdk, AAR metadata, unit tests, androidTest compile & Lint
         run: |
-          set -euo pipefail
-          ./gradlew testDebugUnitTest --no-daemon
-          ./gradlew compileDebugAndroidTestKotlin --no-daemon
-          ./gradlew lintDebug --no-daemon
+          set -Eeuo pipefail
+          mkdir -p ci-reports
+          ./gradlew :app:verifyCompileSdk --no-daemon 2>&1 | tee ci-reports/verifyCompileSdk.log
+          ./gradlew :app:checkDebugAarMetadata --no-daemon 2>&1 | tee ci-reports/checkDebugAarMetadata.log
+          ./gradlew testDebugUnitTest --no-daemon 2>&1 | tee ci-reports/testDebugUnitTest.log
+          ./gradlew compileDebugAndroidTestKotlin --no-daemon 2>&1 | tee ci-reports/compileDebugAndroidTestKotlin.log
+          ./gradlew lintDebug --no-daemon 2>&1 | tee ci-reports/lintDebug.log
 
-      # 15b. Print Unit Test failures & Android Lint errors first in CI logs
+      # 15b. Print AAR metadata, Unit Test failures & Android Lint errors first in CI logs
       - name: Print Android Test & Lint diagnostics on failure
         if: failure()
         run: |
+          mkdir -p ci-reports
+          if [ -f ci-reports/checkDebugAarMetadata.log ]; then
+            echo "=== AAR Metadata Log ==="
+            tail -n 60 ci-reports/checkDebugAarMetadata.log || true
+          fi
           if [ -d app/build/test-results/testDebugUnitTest ]; then
             echo "=== Unit Test Failure Summary ==="
             grep -rnE '<failure|<error' app/build/test-results/testDebugUnitTest || true
@@ -421,10 +475,10 @@ jobs:
       # 16. Build Debug APK and preserve Debug + test/lint reports prior to clean release
       - name: Build Debug APK & stage CI reports
         run: |
-          set -euo pipefail
-          ./gradlew assembleDebug --no-daemon
-
+          set -Eeuo pipefail
           mkdir -p release-artifacts ci-reports/tests
+          ./gradlew assembleDebug --no-daemon 2>&1 | tee ci-reports/assembleDebug.log
+
           DEBUG_APK=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
           test -s "$DEBUG_APK"
           cp "$DEBUG_APK" release-artifacts/PSK-Video-Player-debug.apk
@@ -434,17 +488,20 @@ jobs:
           fi
           find app/build/reports -maxdepth 2 -name "lint-results-debug.*" -exec cp {} ci-reports/ \;
 
-      # 17. Clean & Build Release APK + Release AAB
+      # 17. Clean, verify Release compileSdk/lint & Build Release APK + Release AAB
       - name: Clean & build Release APK + AAB
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          set -euo pipefail
-          ./gradlew clean --no-daemon
-          ./gradlew assembleRelease --no-daemon
-          ./gradlew bundleRelease --no-daemon
+          set -Eeuo pipefail
+          mkdir -p ci-reports
+          ./gradlew clean --no-daemon 2>&1 | tee ci-reports/clean.log
+          ./gradlew :app:verifyCompileSdk --no-daemon 2>&1 | tee ci-reports/verifyCompileSdk-release.log
+          ./gradlew lintVitalRelease --no-daemon 2>&1 | tee ci-reports/lintVitalRelease.log
+          ./gradlew assembleRelease --no-daemon 2>&1 | tee ci-reports/assembleRelease.log
+          ./gradlew bundleRelease --no-daemon 2>&1 | tee ci-reports/bundleRelease.log
 
       # 17b. Print Release lint/build diagnostics on failure
       - name: Print Android Release diagnostics on failure
@@ -490,7 +547,26 @@ jobs:
             cp "$RELEASE_AAB" release-artifacts/PSK-Video-Player-release-unsigned.aab
           fi
 
-          (cd release-artifacts && sha256sum PSK-Video-Player-* > SHA256SUMS.txt)
+          printf '%s\n' \
+            "app=PSK Video Player" \
+            "package=com.psk.videoplayer" \
+            "versionName=${PSK_VERSION_NAME}" \
+            "versionCode=${PSK_BUILD_NUMBER}" \
+            "commit=${BUILD_COMMIT_SHA}" \
+            "runId=${BUILD_RUN_ID}" \
+            "runNumber=${BUILD_RUN_NUMBER}" \
+            "agp=9.5.3" \
+            "gradle=9.6.0" \
+            "jdk=21" \
+            "compileSdk=${PSK_REQUIRED_COMPILE_SDK:-37.1}" \
+            "targetSdk=${PSK_TARGET_SDK:-37}" \
+            "minSdk=${PSK_MIN_SDK:-26}" \
+            "installedPlatform=${PSK_INSTALLED_PLATFORM:-android-37.1}" \
+            "buildTools=${PSK_BUILD_TOOLS:-36.0.0}" \
+            "signed=${{ steps.keystore.outputs.has_signing }}" \
+            > release-artifacts/build-manifest.txt
+
+          (cd release-artifacts && sha256sum PSK-Video-Player-* build-manifest.txt > SHA256SUMS.txt)
           test -s release-artifacts/SHA256SUMS.txt
           cat release-artifacts/SHA256SUMS.txt
 
@@ -518,16 +594,17 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-      # 21. Upload Kotlin Unit Test & Android Lint Reports
+      # 21. Upload Kotlin Unit Test, AAR Metadata & Android Lint Reports
       - name: Upload Unit Test & Lint Reports
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: psk-video-player-test-lint-reports-v${{ env.PSK_VERSION_NAME }}-b${{ env.PSK_BUILD_NUMBER }}-${{ env.PSK_SHORT_SHA }}
+          name: psk-video-player-test-lint-reports-v${{ env.PSK_VERSION_NAME || 'unknown' }}-b${{ env.PSK_BUILD_NUMBER || github.run_number }}-${{ env.PSK_SHORT_SHA || 'unknown' }}
           path: |
             ci-reports/
             app/build/reports/
             app/build/test-results/
+          if-no-files-found: ignore
           retention-days: 14
 
       # 22. Write structured Release Summary
@@ -544,7 +621,8 @@ jobs:
             echo "| **Git Ref** | \`${{ github.ref }}\` |"
             echo "| **Git Commit SHA** | \`${{ github.sha }}\` |"
             echo "| **GitHub Run ID / Number** | \`${{ github.run_id }}\` / \`#${{ github.run_number }}\` |"
-            echo "| **Toolchain** | Node 22 · Bun 1.4.5 · Java 21 · Gradle 9.6.0 · AGP 9.5.3 · SDK \`${PSK_INSTALLED_PLATFORM:-android-37}\` |"
+            echo "| **Toolchain** | Node 22 · Bun 1.4.5 · Java 21 · Gradle 9.6.0 · AGP 9.5.3 · Build Tools \`${PSK_BUILD_TOOLS:-36.0.0}\` |"
+            echo "| **Android SDK** | compileSdk \`${PSK_REQUIRED_COMPILE_SDK:-37.1}\` (\`${PSK_INSTALLED_PLATFORM:-android-37.1}\`) · targetSdk \`${PSK_TARGET_SDK:-37}\` · minSdk \`${PSK_MIN_SDK:-26}\` |"
             echo "| **Web PWA Bundle** | \`${PSK_WEB_DIST_SIZE:-dist/}\` (assets + budget verified) |"
             echo "| **Release Signing** | \`${{ steps.keystore.outputs.has_signing }}\` |"
             echo ""

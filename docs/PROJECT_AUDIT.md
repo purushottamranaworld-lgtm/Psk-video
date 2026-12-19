@@ -17,8 +17,8 @@ The repository contains two distinct applications sharing one workspace:
 - **AGP:** `9.5.3` (built-in Kotlin, no legacy `kotlin-android` plugin or opt-outs)
 - **Gradle Wrapper / CI:** `9.6.0`
 - **JDK (CI):** Temurin `21`
-- **Android SDK:** `compileSdk = 37`, `targetSdk = 37`, `minSdk = 26`
-- **Build Tools (CI):** `36.0.0` (verified from `sdkmanager --list --channel=0` when present; otherwise selected by Gradle/AGP)
+- **Android SDK:** `compileSdk = 37.1` (`release(37) { minorApiLevel = 1 }` for Compose `1.13.1`), `targetSdk = 37`, `minSdk = 26`
+- **Build Tools (CI):** `36.0.0` (AGP 9.5.x default; installed explicitly if exposed in `sdkmanager --list --channel=0`)
 - **Local Container Limitation:** `java`, `gradle`, Android SDK, and physical devices are **not installed** in this container (`linux x86_64`, Node `22`, Bun `1.4.5`). Native Gradle builds, Android Lint, signing, and binary verification remain pending GitHub Actions (`.github/workflows/android-release.yml`).
 
 ---

@@ -492,8 +492,10 @@ describe('Suite 145: v1.1.0 AGP 9.5.3 built-in Kotlin, API 37 & GitHub Release A
     expect(appGradle).not.toContain('kotlinOptions {');
     expect(appGradle).toContain('compilerOptions {');
     expect(appGradle).toContain('JvmTarget.JVM_17');
-    expect(appGradle).toContain('compileSdk = 37');
+    expect(appGradle).toMatch(/compileSdk\s*\{\s*version\s*=\s*release\(37\)\s*\{\s*minorApiLevel\s*=\s*1\s*\}\s*\}/);
     expect(appGradle).toContain('targetSdk = 37');
+    expect(appGradle).toContain('minSdk = 26');
+    expect(appGradle).toContain('tasks.register("verifyCompileSdk")');
     expect(appGradle).toContain('"1.1.0"');
     expect(gradleProps).not.toContain('android.builtInKotlin=false');
     expect(gradleProps).not.toContain('android.newDsl=false');
@@ -518,6 +520,12 @@ describe('Suite 145: v1.1.0 AGP 9.5.3 built-in Kotlin, API 37 & GitHub Release A
     expect(yml).toContain("make_latest: 'true'");
     expect(yml).toContain('Upload partial Android Artifacts on failure');
     expect(yml).toContain('Gradle 9.6.0 · AGP 9.5.3');
+    expect(yml).toContain(':app:verifyCompileSdk');
+    expect(yml).toContain(':app:checkDebugAarMetadata');
+    expect(yml).toContain('lintVitalRelease');
+    expect(yml).toContain('minorApiLevel');
+    expect(yml).toContain('build-manifest.txt');
+    expect(yml).toContain('if-no-files-found: ignore');
     expect(yml).toContain('PIPESTATUS[1]');
     expect(yml).not.toMatch(/yes\s*\|\s*sdkmanager\s+--licenses[^\n]*\|\|\s*true/);
     expect(yml).toContain('yes 2>/dev/null');

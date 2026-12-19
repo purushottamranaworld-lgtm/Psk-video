@@ -22,7 +22,11 @@ fun signingProp(envKey: String, propKey: String): String? =
 
 android {
     namespace = "com.psk.videoplayer"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.psk.videoplayer"
@@ -132,6 +136,19 @@ kotlin {
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
     arg("room.incremental", "true")
+}
+
+tasks.register("verifyCompileSdk") {
+    val bootClasspath = androidComponents.sdkComponents.bootClasspath
+    doLast {
+        val entries = bootClasspath.get().map { it.asFile.invariantSeparatorsPath }
+        println("Resolved Android bootClasspath: ${entries.joinToString()}")
+        val hasApi37Minor1 = entries.any { it.contains("platforms/android-37.1/") }
+        check(hasApi37Minor1) {
+            "Expected resolved compileSdk platform android-37.1 in bootClasspath, but found: $entries"
+        }
+        println("Verified effective compileSdk platform: android-37.1")
+    }
 }
 
 dependencies {

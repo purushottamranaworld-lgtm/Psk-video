@@ -189,6 +189,15 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
     if (appGradle.includes('libs.plugins.kotlin.android') || appGradle.includes('org.jetbrains.kotlin.android')) {
       failures.push('app/build.gradle.kts must not apply kotlin-android plugin with AGP 9 built-in Kotlin');
     }
+    if (!/compileSdk\s*\{\s*version\s*=\s*release\(\s*37\s*\)\s*\{\s*minorApiLevel\s*=\s*1\s*\}\s*\}/.test(appGradle)) {
+      failures.push('app/build.gradle.kts must configure compileSdk API 37.1 using release(37) { minorApiLevel = 1 }');
+    }
+    if (!/targetSdk\s*=\s*37\b/.test(appGradle)) {
+      failures.push('app/build.gradle.kts must preserve targetSdk = 37');
+    }
+    if (!appGradle.includes('tasks.register("verifyCompileSdk")')) {
+      failures.push('app/build.gradle.kts must register verifyCompileSdk to confirm effective android-37.1 resolution');
+    }
   }
 
   const gradlePropsPath = path.join(rootDir, 'gradle.properties');
@@ -247,6 +256,15 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
     if (!yml.includes('compileDebugAndroidTestKotlin')) {
       failures.push('.github/workflows/android-release.yml must compile androidTest sources via compileDebugAndroidTestKotlin');
     }
+    if (!yml.includes(':app:verifyCompileSdk')) {
+      failures.push('.github/workflows/android-release.yml must run :app:verifyCompileSdk before builds');
+    }
+    if (!yml.includes(':app:checkDebugAarMetadata')) {
+      failures.push('.github/workflows/android-release.yml must run :app:checkDebugAarMetadata explicitly');
+    }
+    if (!yml.includes('lintVitalRelease')) {
+      failures.push('.github/workflows/android-release.yml must run lintVitalRelease for release builds');
+    }
     if (!yml.includes('aapt2') || !yml.includes('dump badging')) {
       failures.push('.github/workflows/android-release.yml must verify package ID and version via aapt2 dump badging');
     }
@@ -259,8 +277,8 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
     if (!yml.includes('--list --channel=0')) {
       failures.push('.github/workflows/android-release.yml must enumerate stable Android SDK packages via sdkmanager --list --channel=0');
     }
-    if (/yes\s*\|\s*sdkmanager\s+--licenses[^\n]*\|\|\s*true/.test(yml)) {
-      failures.push('.github/workflows/android-release.yml must not swallow sdkmanager --licenses exit codes with || true');
+    if (!yml.includes('minorApiLevel')) {
+      failures.push('.github/workflows/android-release.yml must parse minorApiLevel from app/build.gradle.kts');
     }
     if (!yml.includes('BUILD_COMMIT_SHA')) {
       failures.push('.github/workflows/android-release.yml must export BUILD_COMMIT_SHA for artifact provenance');
