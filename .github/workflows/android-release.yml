@@ -524,7 +524,8 @@ jobs:
           test -s "$RELEASE_APK"
           test -s "$RELEASE_AAB"
 
-          AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          AAPT2=$(find "${SDK_ROOT}/build-tools" -name aapt2 | sort -V | tail -n 1)
           test -x "$AAPT2"
           "$AAPT2" dump badging "$RELEASE_APK" > /tmp/psk-badging.txt
           BADGING=$(head -n 5 /tmp/psk-badging.txt)
@@ -538,7 +539,7 @@ jobs:
             cp "$RELEASE_APK" release-artifacts/PSK-Video-Player-release.apk
             cp "$RELEASE_AAB" release-artifacts/PSK-Video-Player-release.aab
 
-            APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+            APKSIGNER=$(find "${SDK_ROOT}/build-tools" -name apksigner | sort -V | tail -n 1)
             test -x "$APKSIGNER"
             "$APKSIGNER" verify --verbose --print-certs release-artifacts/PSK-Video-Player-release.apk
             jarsigner -verify -verbose -certs release-artifacts/PSK-Video-Player-release.aab
