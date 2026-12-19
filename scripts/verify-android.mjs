@@ -551,6 +551,12 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
         if (/Build\.VERSION\.SDK_INT\s*>=\s*Build\.VERSION_CODES\.(?:M|N|N_MR1|O)\b/.test(stripped)) {
           failures.push(`${fileRel}: contains obsolete Build.VERSION_CODES <= O guard (minSdk is 26)`);
         }
+        const usesMedia3CodecInfo =
+          stripped.includes('androidx.media3.exoplayer.mediacodec.MediaCodecInfo') ||
+          stripped.includes('MediaCodecUtil.getDecoderInfos');
+        if (usesMedia3CodecInfo && /\bselectDecoderInfosForMime\s*\(/.test(stripped)) {
+          failures.push(`${fileRel}: passes Media3 MediaCodecInfo to android.media.MediaCodecInfo helper selectDecoderInfosForMime() (use DecoderSelector.select)`);
+        }
       }
     }
   }

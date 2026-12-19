@@ -43,6 +43,7 @@ import com.psk.videoplayer.core.datastore.DecoderMode
 import com.psk.videoplayer.core.datastore.HdrOutputMode
 import com.psk.videoplayer.core.datastore.PskPreferencesRepository
 import com.psk.videoplayer.core.decoder.DecoderManager
+import com.psk.videoplayer.core.decoder.DecoderSelector
 import com.psk.videoplayer.core.diagnostics.DiagnosticLogger
 import com.psk.videoplayer.core.hdr.HdrCapabilityInspector
 import com.psk.videoplayer.core.subtitles.SubtitleMatcher
@@ -130,7 +131,7 @@ class Media3PlaybackEngine @Inject constructor(
 
     private val dynamicCodecSelector = MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
         val raw = MediaCodecUtil.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnelingDecoder)
-        val selection = decoderManager.selectDecoderInfosForMime(raw, activeDecoderMode)
+        val selection = DecoderSelector.select(raw, activeDecoderMode) { isHardwareMedia3Codec(it) }
         _state.update { s ->
             s.copy(
                 stats = s.stats.copy(
