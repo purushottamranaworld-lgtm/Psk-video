@@ -138,7 +138,7 @@ ksp {
     arg("room.incremental", "true")
 }
 
-tasks.register("verifyCompileSdk") {
+tasks.register("verifyPskCompileSdk") {
     val bootClasspath = androidComponents.sdkComponents.bootClasspath
     doLast {
         val entries = bootClasspath.get().map { it.asFile.invariantSeparatorsPath }

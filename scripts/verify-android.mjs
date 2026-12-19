@@ -195,8 +195,8 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
     if (!/targetSdk\s*=\s*37\b/.test(appGradle)) {
       failures.push('app/build.gradle.kts must preserve targetSdk = 37');
     }
-    if (!appGradle.includes('tasks.register("verifyCompileSdk")')) {
-      failures.push('app/build.gradle.kts must register verifyCompileSdk to confirm effective android-37.1 resolution');
+    if (!appGradle.includes('tasks.register("verifyPskCompileSdk")')) {
+      failures.push('app/build.gradle.kts must register verifyPskCompileSdk to confirm effective android-37.1 resolution');
     }
   }
 
@@ -256,8 +256,8 @@ export function verifyAndroidProject(rootDir = process.cwd()) {
     if (!yml.includes('compileDebugAndroidTestKotlin')) {
       failures.push('.github/workflows/android-release.yml must compile androidTest sources via compileDebugAndroidTestKotlin');
     }
-    if (!yml.includes(':app:verifyCompileSdk')) {
-      failures.push('.github/workflows/android-release.yml must run :app:verifyCompileSdk before builds');
+    if (!yml.includes(':app:verifyPskCompileSdk')) {
+      failures.push('.github/workflows/android-release.yml must run :app:verifyPskCompileSdk before builds');
     }
     if (!yml.includes(':app:checkDebugAarMetadata')) {
       failures.push('.github/workflows/android-release.yml must run :app:checkDebugAarMetadata explicitly');

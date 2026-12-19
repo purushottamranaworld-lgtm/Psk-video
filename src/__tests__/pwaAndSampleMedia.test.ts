@@ -495,7 +495,7 @@ describe('Suite 145: v1.1.0 AGP 9.5.3 built-in Kotlin, API 37 & GitHub Release A
     expect(appGradle).toMatch(/compileSdk\s*\{\s*version\s*=\s*release\(37\)\s*\{\s*minorApiLevel\s*=\s*1\s*\}\s*\}/);
     expect(appGradle).toContain('targetSdk = 37');
     expect(appGradle).toContain('minSdk = 26');
-    expect(appGradle).toContain('tasks.register("verifyCompileSdk")');
+    expect(appGradle).toContain('tasks.register("verifyPskCompileSdk")');
     expect(appGradle).toContain('"1.1.0"');
     expect(gradleProps).not.toContain('android.builtInKotlin=false');
     expect(gradleProps).not.toContain('android.newDsl=false');
@@ -520,7 +520,7 @@ describe('Suite 145: v1.1.0 AGP 9.5.3 built-in Kotlin, API 37 & GitHub Release A
     expect(yml).toContain("make_latest: 'true'");
     expect(yml).toContain('Upload partial Android Artifacts on failure');
     expect(yml).toContain('Gradle 9.6.0 · AGP 9.5.3');
-    expect(yml).toContain(':app:verifyCompileSdk');
+    expect(yml).toContain(':app:verifyPskCompileSdk');
     expect(yml).toContain(':app:checkDebugAarMetadata');
     expect(yml).toContain('lintVitalRelease');
     expect(yml).toContain('minorApiLevel');
@@ -546,6 +546,8 @@ describe('Suite 146: P0/P1 security hardening, backup exclusions, and dependency
       expect(xml).toContain('psk_network_shares.json');
       expect(xml).toContain('psk_preferences.preferences_pb');
       expect(xml).toContain('psk_video_player.db');
+      expect(xml).toContain('psk_video_player.db-wal');
+      expect(xml).toContain('psk_video_player.db-shm');
     }
     expect(extractionRules).toContain('<cloud-backup>');
     expect(extractionRules).toContain('<device-transfer>');

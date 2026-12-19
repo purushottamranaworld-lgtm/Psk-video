@@ -446,7 +446,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           mkdir -p ci-reports
-          ./gradlew :app:verifyCompileSdk --no-daemon 2>&1 | tee ci-reports/verifyCompileSdk.log
+          ./gradlew :app:verifyPskCompileSdk --no-daemon 2>&1 | tee ci-reports/verifyPskCompileSdk.log
           ./gradlew :app:checkDebugAarMetadata --no-daemon 2>&1 | tee ci-reports/checkDebugAarMetadata.log
           ./gradlew testDebugUnitTest --no-daemon 2>&1 | tee ci-reports/testDebugUnitTest.log
           ./gradlew compileDebugAndroidTestKotlin --no-daemon 2>&1 | tee ci-reports/compileDebugAndroidTestKotlin.log
@@ -498,7 +498,7 @@ jobs:
           set -Eeuo pipefail
           mkdir -p ci-reports
           ./gradlew clean --no-daemon 2>&1 | tee ci-reports/clean.log
-          ./gradlew :app:verifyCompileSdk --no-daemon 2>&1 | tee ci-reports/verifyCompileSdk-release.log
+          ./gradlew :app:verifyPskCompileSdk --no-daemon 2>&1 | tee ci-reports/verifyPskCompileSdk-release.log
           ./gradlew lintVitalRelease --no-daemon 2>&1 | tee ci-reports/lintVitalRelease.log
           ./gradlew assembleRelease --no-daemon 2>&1 | tee ci-reports/assembleRelease.log
           ./gradlew bundleRelease --no-daemon 2>&1 | tee ci-reports/bundleRelease.log
